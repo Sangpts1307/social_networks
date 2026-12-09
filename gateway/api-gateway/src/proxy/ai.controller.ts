@@ -32,6 +32,12 @@ export class AiController {
   pendingConcepts(@Req() req: AuthRequest, @Res() res: Response) {
     return this.forward('/ai/curation/pending', 'GET', {}, undefined, req, res);
   }
+  @Get('ai/curation/sources/:sourceType/:sourceId/graph')
+  sourceGraph(@Param('sourceType') sourceType: string, @Param('sourceId') sourceId: string,
+    @Req() req: AuthRequest, @Res() res: Response) {
+    return this.forward(`/ai/curation/sources/${encodeURIComponent(sourceType)}/${encodeURIComponent(sourceId)}/graph`,
+      'GET', {}, undefined, req, res);
+  }
   @Post('ai/curation/concepts/:conceptId/review')
   reviewConcept(@Param('conceptId') id: string, @Body() body: unknown, @Req() req: AuthRequest, @Res() res: Response) {
     return this.forward(`/ai/curation/concepts/${encodeURIComponent(id)}/review`, 'POST', {}, body, req, res);
