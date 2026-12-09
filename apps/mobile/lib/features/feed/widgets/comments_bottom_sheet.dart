@@ -6,6 +6,7 @@ import '../../../core/utils/date_time_formatter.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../data/models/comment_model.dart';
 import '../../../data/models/post_model.dart';
+import '../../profile/view/user_profile_screen.dart';
 import '../view_model/feed_view_model.dart';
 
 class CommentsBottomSheet extends ConsumerStatefulWidget {
@@ -127,10 +128,21 @@ class _CommentsBottomSheetState extends ConsumerState<CommentsBottomSheet> {
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            AppAvatar(
-                              name: c.authorName ?? 'Member',
-                              avatarUrl: c.authorAvatar,
-                              size: 34,
+                            GestureDetector(
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => UserProfileScreen(
+                                    userId: c.authorUserId,
+                                    displayName: c.authorName,
+                                    avatarUrl: c.authorAvatar,
+                                  ),
+                                ),
+                              ),
+                              child: AppAvatar(
+                                name: c.authorName ?? 'Member',
+                                avatarUrl: c.authorAvatar,
+                                size: 34,
+                              ),
                             ),
                             const SizedBox(width: 10),
                             Expanded(
@@ -146,12 +158,23 @@ class _CommentsBottomSheetState extends ConsumerState<CommentsBottomSheet> {
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        Text(
-                                          c.authorName ?? 'Đồng nghiệp',
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 13,
-                                            color: AppColors.textPrimary,
+                                        GestureDetector(
+                                          onTap: () => Navigator.of(context).push(
+                                            MaterialPageRoute(
+                                              builder: (_) => UserProfileScreen(
+                                                userId: c.authorUserId,
+                                                displayName: c.authorName,
+                                                avatarUrl: c.authorAvatar,
+                                              ),
+                                            ),
+                                          ),
+                                          child: Text(
+                                            c.authorName ?? 'Đồng nghiệp',
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 13,
+                                              color: AppColors.textPrimary,
+                                            ),
                                           ),
                                         ),
                                         const SizedBox(height: 3),

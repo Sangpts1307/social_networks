@@ -5,6 +5,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../auth/view_model/auth_view_model.dart';
+import '../../profile/view/user_profile_screen.dart';
 import '../../search/view/search_screen.dart';
 import '../view_model/feed_view_model.dart';
 import '../widgets/post_card.dart';
@@ -109,10 +110,17 @@ class _FeedViewState extends ConsumerState<FeedView> {
                 ),
                 child: Row(
                   children: [
-                    AppAvatar(
-                      name: authUser?.displayName ?? 'User',
-                      avatarUrl: authUser?.avatarUrl,
-                      size: 40,
+                    GestureDetector(
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const UserProfileScreen(),
+                        ),
+                      ),
+                      child: AppAvatar(
+                        name: authUser?.displayName ?? 'User',
+                        avatarUrl: authUser?.avatarUrl,
+                        size: 40,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -154,71 +162,6 @@ class _FeedViewState extends ConsumerState<FeedView> {
             ),
 
             const SliverToBoxAdapter(child: SizedBox(height: 8)),
-
-            // Channels Filter Chips
-            if (feedState.channels.isNotEmpty) ...[
-              SliverToBoxAdapter(
-                child: Container(
-                  color: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Row(
-                      children: [
-                        FilterChip(
-                          selected: feedState.selectedChannelId == null,
-                          label: const Text('Tất cả'),
-                          labelStyle: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: feedState.selectedChannelId == null
-                                ? Colors.white
-                                : AppColors.textPrimary,
-                          ),
-                          selectedColor: AppColors.primary,
-                          backgroundColor: const Color(0xFFF1F5F9),
-                          checkmarkColor: Colors.white,
-                          onSelected: (_) {
-                            ref
-                                .read(feedViewModelProvider.notifier)
-                                .selectChannel(null);
-                          },
-                        ),
-                        const SizedBox(width: 8),
-                        ...feedState.channels.map((ch) {
-                          final isSelected =
-                              feedState.selectedChannelId == ch.id;
-                          return Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: FilterChip(
-                              selected: isSelected,
-                              label: Text('# ${ch.name}'),
-                              labelStyle: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: isSelected
-                                    ? Colors.white
-                                    : AppColors.textPrimary,
-                              ),
-                              selectedColor: AppColors.primary,
-                              backgroundColor: const Color(0xFFF1F5F9),
-                              checkmarkColor: Colors.white,
-                              onSelected: (_) {
-                                ref
-                                    .read(feedViewModelProvider.notifier)
-                                    .selectChannel(isSelected ? null : ch.id);
-                              },
-                            ),
-                          );
-                        }),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              const SliverToBoxAdapter(child: SizedBox(height: 8)),
-            ],
 
             // Posts List or Loading / Empty state
             if (feedState.isLoading) ...[

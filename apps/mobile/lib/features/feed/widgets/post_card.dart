@@ -10,6 +10,7 @@ import '../../../core/widgets/app_avatar.dart';
 import '../../../data/models/post_model.dart';
 import '../../../data/services/post_service.dart';
 import '../../auth/view_model/auth_view_model.dart';
+import '../../profile/view/user_profile_screen.dart';
 import '../view_model/feed_view_model.dart';
 import 'comments_bottom_sheet.dart';
 import 'post_composer_dialog.dart';
@@ -167,6 +168,19 @@ class _PostCardState extends ConsumerState<PostCard> {
     );
   }
 
+  void _openAuthorProfile() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => UserProfileScreen(
+          userId: widget.post.authorUserId,
+          displayName: widget.post.authorName,
+          avatarUrl: widget.post.authorAvatar,
+          role: widget.post.authorRole,
+        ),
+      ),
+    );
+  }
+
   void _deletePost() {
     showDialog(
       context: context,
@@ -312,10 +326,13 @@ class _PostCardState extends ConsumerState<PostCard> {
                   // Author Header Row
                   Row(
                     children: [
-                      AppAvatar(
-                        name: post.authorName ?? 'Member',
-                        avatarUrl: post.authorAvatar,
-                        size: 42,
+                      GestureDetector(
+                        onTap: _openAuthorProfile,
+                        child: AppAvatar(
+                          name: post.authorName ?? 'Member',
+                          avatarUrl: post.authorAvatar,
+                          size: 42,
+                        ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -325,14 +342,17 @@ class _PostCardState extends ConsumerState<PostCard> {
                             Row(
                               children: [
                                 Flexible(
-                                  child: Text(
-                                    post.authorName ?? 'Đồng nghiệp',
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 15,
-                                      color: AppColors.textPrimary,
+                                  child: GestureDetector(
+                                    onTap: _openAuthorProfile,
+                                    child: Text(
+                                      post.authorName ?? 'Đồng nghiệp',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 15,
+                                        color: AppColors.textPrimary,
+                                      ),
+                                      overflow: TextOverflow.ellipsis,
                                     ),
-                                    overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
                                 const SizedBox(width: 6),
