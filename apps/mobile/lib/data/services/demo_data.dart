@@ -48,26 +48,31 @@ class DemoData {
       id: 'general',
       name: 'Toàn công ty',
       description: 'Thông tin chung, câu chuyện đội ngũ và những điều đáng chia sẻ.',
+      memberCount: 248,
     ),
     const ChannelModel(
       id: 'tech',
       name: 'Tech & Architecture',
       description: 'Cùng trao đổi về công nghệ, thiết kế và những sản phẩm tốt hơn.',
+      memberCount: 86,
     ),
     const ChannelModel(
       id: 'life',
       name: 'Đời sống văn phòng',
       description: 'Một tách cà phê, một lời cảm ơn, một kết nối mới.',
+      memberCount: 142,
     ),
     const ChannelModel(
       id: 'design',
       name: 'Thiết kế & Trải nghiệm',
       description: 'Chia sẻ ý tưởng, góp ý giao diện và cùng tạo nên sản phẩm tốt hơn.',
+      memberCount: 54,
     ),
     const ChannelModel(
       id: 'culture',
       name: 'Văn hóa & Kết nối',
       description: 'Câu chuyện đồng nghiệp, hoạt động đội ngũ và những lời cảm ơn.',
+      memberCount: 119,
     ),
   ];
 

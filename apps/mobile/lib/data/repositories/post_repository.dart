@@ -269,6 +269,21 @@ class PostRepository {
     }
   }
 
+  Future<Result<PageResponse<ChannelMemberModel>>> getChannelMembers(
+    String channelId,
+  ) async {
+    try {
+      final res = await _service.channelMembers(channelId);
+      return Result.success(res);
+    } on DioException catch (e) {
+      return Result.failure(
+        ServerFailure(e.message ?? 'Không thể tải thành viên kênh.'),
+      );
+    } catch (e) {
+      return Result.failure(UnexpectedFailure(e.toString()));
+    }
+  }
+
   Future<Result<FollowStatsModel>> getFollowStats() async {
     try {
       final stats = await _service.getFollowStats();

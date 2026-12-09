@@ -61,8 +61,36 @@ class _MainScaffoldScreenState extends ConsumerState<MainScaffoldScreen> {
         onSwitchToChannels: () => setState(() => _currentIndex = 1),
         onSwitchToSaved: () {
           setState(() => _currentIndex = 0);
-          // Can filter by saved
         },
+      ),
+    ];
+
+    final items = [
+      _NavTabItem(
+        icon: Icons.home_outlined,
+        activeIcon: Icons.home_rounded,
+        label: 'Bảng tin',
+      ),
+      _NavTabItem(
+        icon: Icons.groups_outlined,
+        activeIcon: Icons.groups_rounded,
+        label: 'Kênh',
+      ),
+      _NavTabItem(
+        icon: Icons.maps_ugc_outlined,
+        activeIcon: Icons.maps_ugc_rounded,
+        label: 'Tin nhắn',
+        badgeCount: unreadChats,
+      ),
+      _NavTabItem(
+        icon: Icons.notifications_none_rounded,
+        activeIcon: Icons.notifications_rounded,
+        label: 'Thông báo',
+      ),
+      _NavTabItem(
+        icon: Icons.menu_rounded,
+        activeIcon: Icons.menu_rounded,
+        label: 'Menu',
       ),
     ];
 
@@ -74,57 +102,97 @@ class _MainScaffoldScreenState extends ConsumerState<MainScaffoldScreen> {
           border: Border(top: BorderSide(color: AppColors.border, width: 0.5)),
         ),
         child: SafeArea(
-          child: NavigationBar(
-            selectedIndex: _currentIndex,
-            onDestinationSelected: _onTabSelected,
-            backgroundColor: Colors.white,
-            surfaceTintColor: Colors.transparent,
-            indicatorColor: AppColors.primaryLight,
-            elevation: 0,
-            destinations: [
-              NavigationDestination(
-                icon: Icon(Icons.home_outlined),
-                selectedIcon: Icon(Icons.home, color: AppColors.primary),
-                label: 'Bảng tin',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.group_outlined),
-                selectedIcon: Icon(Icons.group, color: AppColors.primary),
-                label: 'Kênh',
-              ),
-              NavigationDestination(
-                icon: Badge(
-                  isLabelVisible: unreadChats > 0,
-                  label: Text(unreadChats > 99 ? '99+' : '$unreadChats'),
-                  child: const Icon(Icons.chat_bubble_outline),
-                ),
-                selectedIcon: Badge(
-                  isLabelVisible: unreadChats > 0,
-                  label: Text(unreadChats > 99 ? '99+' : '$unreadChats'),
-                  child: const Icon(
-                    Icons.chat_bubble,
-                    color: AppColors.primary,
+          top: false,
+          child: SizedBox(
+            height: 60,
+            child: Row(
+              children: List.generate(items.length, (index) {
+                final item = items[index];
+                final isSelected = _currentIndex == index;
+                final color = isSelected
+                    ? AppColors.primary
+                    : AppColors.textPrimary;
+
+                Widget iconWidget = Icon(
+                  isSelected ? item.activeIcon : item.icon,
+                  size: 25,
+                  color: color,
+                );
+
+                if (item.badgeCount > 0) {
+                  iconWidget = Badge(
+                    backgroundColor: const Color(0xFFE41E3F),
+                    textColor: Colors.white,
+                    label: Text(
+                      item.badgeCount > 99 ? '99+' : '${item.badgeCount}',
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    child: iconWidget,
+                  );
+                }
+
+                return Expanded(
+                  child: InkWell(
+                    onTap: () => _onTabSelected(index),
+                    splashColor: Colors.transparent,
+                    highlightColor: Colors.transparent,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.start,
+                      children: [
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          height: 3,
+                          width: isSelected ? 48 : 0,
+                          decoration: const BoxDecoration(
+                            color: AppColors.primary,
+                            borderRadius: BorderRadius.vertical(
+                              bottom: Radius.circular(3),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        iconWidget,
+                        const SizedBox(height: 3),
+                        Text(
+                          item.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: isSelected
+                                ? FontWeight.w600
+                                : FontWeight.w500,
+                            color: isSelected
+                                ? AppColors.primary
+                                : AppColors.navInactive,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                label: 'Tin nhắn',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.notifications_none),
-                selectedIcon: Icon(
-                  Icons.notifications,
-                  color: AppColors.primary,
-                ),
-                label: 'Thông báo',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.menu),
-                selectedIcon: Icon(Icons.menu, color: AppColors.primary),
-                label: 'Menu',
-              ),
-            ],
+                );
+              }),
+            ),
           ),
         ),
       ),
     );
   }
+}
+
+class _NavTabItem {
+  final IconData icon;
+  final IconData activeIcon;
+  final String label;
+  final int badgeCount;
+
+  const _NavTabItem({
+    required this.icon,
+    required this.activeIcon,
+    required this.label,
+    this.badgeCount = 0,
+  });
 }
