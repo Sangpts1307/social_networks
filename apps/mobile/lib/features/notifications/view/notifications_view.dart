@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/date_time_formatter.dart';
+import '../../../core/widgets/duotone_icons.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../data/models/notification_model.dart';
 import '../../../data/repositories/notification_repository.dart';
@@ -128,28 +129,28 @@ class _NotificationsViewState extends ConsumerState<NotificationsView> {
     );
   }
 
-  IconData _iconForType(String type) {
+  DuotoneIconType _duotoneIconForType(String type) {
     switch (type) {
       case 'announcement':
-        return Icons.campaign_rounded;
+        return DuotoneIconType.announcement;
       case 'post_like':
-        return Icons.thumb_up_rounded;
+        return DuotoneIconType.like;
       case 'post_save':
-        return Icons.bookmark_rounded;
+        return DuotoneIconType.bookmark;
       case 'post_share':
-        return Icons.share_rounded;
+        return DuotoneIconType.share;
       case 'profile_update_request':
-        return Icons.badge_rounded;
+        return DuotoneIconType.profileBadge;
       case 'mention':
-        return Icons.alternate_email_rounded;
+        return DuotoneIconType.mention;
       case 'comment':
-        return Icons.chat_bubble_rounded;
+        return DuotoneIconType.comment;
       case 'answer':
-        return Icons.school_rounded;
+        return DuotoneIconType.answer;
       case 'document_approved':
-        return Icons.verified_outlined;
+        return DuotoneIconType.approved;
       default:
-        return Icons.notifications_outlined;
+        return DuotoneIconType.notification;
     }
   }
 
@@ -170,9 +171,9 @@ class _NotificationsViewState extends ConsumerState<NotificationsView> {
       case 'comment':
         return const Color(0xFF059669);
       case 'answer':
-        return const Color(0xFFF59E0B);
+        return const Color(0xFFD97706);
       case 'document_approved':
-        return const Color(0xFF8B5CF6);
+        return const Color(0xFF10B981);
       default:
         return AppColors.primary;
     }
@@ -207,7 +208,7 @@ class _NotificationsViewState extends ConsumerState<NotificationsView> {
                 separatorBuilder: (_, _) => const Divider(height: 1),
                 itemBuilder: (context, index) {
                   final n = _notifications[index];
-                  final icon = _iconForType(n.notificationType);
+                  final iconType = _duotoneIconForType(n.notificationType);
                   final iconColor = _colorForType(n.notificationType);
 
                   return Container(
@@ -217,14 +218,16 @@ class _NotificationsViewState extends ConsumerState<NotificationsView> {
                         horizontal: 16,
                         vertical: 8,
                       ),
-                      leading: Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: iconColor,
-                          shape: BoxShape.circle,
+                      leading: SizedBox(
+                        width: 34,
+                        height: 34,
+                        child: Center(
+                          child: DuotoneIcon(
+                            iconType,
+                            size: 28,
+                            color: iconColor,
+                          ),
                         ),
-                        child: Icon(icon, color: Colors.white, size: 24),
                       ),
                       title: Text(
                         n.title,
