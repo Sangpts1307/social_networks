@@ -3,8 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../data/models/channel_model.dart';
-import '../../feed/view_model/feed_view_model.dart';
 import '../view_model/channels_view_model.dart';
+import '../widgets/channel_visuals.dart';
+import 'channel_detail_screen.dart';
 import 'create_channel_dialog.dart';
 
 class ChannelsView extends ConsumerStatefulWidget {
@@ -29,16 +30,16 @@ class _ChannelsViewState extends ConsumerState<ChannelsView> {
     showDialog(context: context, builder: (_) => const CreateChannelDialog());
   }
 
-  void _navigateToChannelPosts(ChannelModel channel) {
-    ref.read(feedViewModelProvider.notifier).selectChannel(channel.id);
-    widget.onSwitchToFeed?.call();
+  void _navigateToChannelDetail(ChannelModel channel) {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => ChannelDetailScreen(channel: channel)),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final channelsState = ref.watch(channelsViewModelProvider);
 
-    // Toast listener
     ref.listen(channelsViewModelProvider.select((s) => s.toastMessage), (
       prev,
       next,
@@ -52,12 +53,24 @@ class _ChannelsViewState extends ConsumerState<ChannelsView> {
     });
 
     return Scaffold(
-      backgroundColor: AppColors.scaffoldBackground,
+      backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Kênh thảo luận'),
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        centerTitle: false,
+        title: const Text(
+          'Kênh thảo luận',
+          style: TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w800,
+            color: AppColors.textPrimary,
+            letterSpacing: -0.3,
+          ),
+        ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.add, size: 26),
+            icon: const Icon(Icons.add_box_outlined, size: 24),
             tooltip: 'Tạo kênh',
             onPressed: _openCreateDialog,
           ),
@@ -67,16 +80,19 @@ class _ChannelsViewState extends ConsumerState<ChannelsView> {
         onRefresh: () =>
             ref.read(channelsViewModelProvider.notifier).loadChannels(),
         child: ListView(
-          padding: const EdgeInsets.symmetric(vertical: 12),
+          padding: const EdgeInsets.only(top: 4, bottom: 24),
           children: [
             // Search Input
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
               child: TextField(
                 controller: _searchController,
-                onChanged: (v) => ref
-                    .read(channelsViewModelProvider.notifier)
-                    .setSearchQuery(v),
+                onChanged: (v) {
+                  setState(() {});
+                  ref
+                      .read(channelsViewModelProvider.notifier)
+                      .setSearchQuery(v);
+                },
                 decoration: InputDecoration(
                   hintText: 'Tìm kiếm kênh thảo luận...',
                   hintStyle: const TextStyle(
@@ -93,6 +109,7 @@ class _ChannelsViewState extends ConsumerState<ChannelsView> {
                           icon: const Icon(Icons.clear, size: 18),
                           onPressed: () {
                             _searchController.clear();
+                            setState(() {});
                             ref
                                 .read(channelsViewModelProvider.notifier)
                                 .setSearchQuery('');
@@ -100,77 +117,58 @@ class _ChannelsViewState extends ConsumerState<ChannelsView> {
                         )
                       : null,
                   filled: true,
-                  fillColor: Colors.white,
+                  fillColor: const Color(0xFFF0F2F5),
+                  isDense: true,
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 14,
                     vertical: 10,
                   ),
-                  enabledBorder: OutlineInputBorder(
+                  border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(24),
-                    borderSide: const BorderSide(color: AppColors.border),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(24),
-                    borderSide: const BorderSide(color: AppColors.primary),
+                    borderSide: BorderSide.none,
                   ),
                 ),
               ),
             ),
-            const SizedBox(height: 16),
 
             // Section 1: Kênh đã tham gia
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-              child: Text(
-                'Kênh đã tham gia (${channelsState.joinedChannels.length})',
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textSecondary,
-                  letterSpacing: 0.5,
-                ),
-              ),
+            _buildSectionHeader(
+              'Kênh đã tham gia (${channelsState.joinedChannels.length})',
             ),
             if (channelsState.joinedChannels.isEmpty) ...[
               const Padding(
-                padding: EdgeInsets.all(16),
+                padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 child: Text(
                   'Bạn chưa tham gia kênh nào.',
-                  style: TextStyle(color: AppColors.textMuted),
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 14),
                 ),
               ),
             ] else ...[
               ...channelsState.joinedChannels.map(
-                (ch) => _buildChannelTile(ch, true),
+                (ch) => _buildChannelRow(ch, true),
               ),
             ],
 
-            const SizedBox(height: 16),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Divider(height: 1, thickness: 1, color: AppColors.divider),
+            ),
 
             // Section 2: Khám phá kênh mới
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-              child: Text(
-                'Khám phá kênh mới (${channelsState.exploreChannels.length})',
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textSecondary,
-                  letterSpacing: 0.5,
-                ),
-              ),
+            _buildSectionHeader(
+              'Khám phá kênh mới (${channelsState.exploreChannels.length})',
             ),
             if (channelsState.exploreChannels.isEmpty) ...[
               const Padding(
-                padding: EdgeInsets.all(16),
+                padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 child: Text(
                   'Đã tham gia tất cả các kênh!',
-                  style: TextStyle(color: AppColors.textMuted),
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 14),
                 ),
               ),
             ] else ...[
               ...channelsState.exploreChannels.map(
-                (ch) => _buildChannelTile(ch, false),
+                (ch) => _buildChannelRow(ch, false),
               ),
             ],
           ],
@@ -179,89 +177,115 @@ class _ChannelsViewState extends ConsumerState<ChannelsView> {
     );
   }
 
-  Widget _buildChannelTile(ChannelModel channel, bool isJoined) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x06000000),
-            blurRadius: 4,
-            offset: Offset(0, 1),
-          ),
-        ],
+  Widget _buildSectionHeader(String title) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
+      child: Text(
+        title,
+        style: const TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w700,
+          color: AppColors.textPrimary,
+        ),
       ),
-      child: Material(
-        color: Colors.transparent,
-        child: ListTile(
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 6,
-          ),
-          leading: Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: isJoined
-                  ? AppColors.primaryLight
-                  : const Color(0xFFF1F5F9),
-              borderRadius: BorderRadius.circular(10),
+    );
+  }
+
+  Widget _buildChannelRow(ChannelModel channel, bool isJoined) {
+    final memberCount = ChannelVisuals.resolveMemberCount(channel);
+    final subtitleText =
+        channel.description != null && channel.description!.isNotEmpty
+        ? channel.description!
+        : '$memberCount thành viên';
+
+    return InkWell(
+      onTap: () => _navigateToChannelDetail(channel),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+        child: Row(
+          children: [
+            ChannelLogo(channel: channel, size: 50, borderRadius: 12),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    channel.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 15.5,
+                      color: AppColors.textPrimary,
+                      height: 1.25,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Row(
+                    children: [
+                      if (isJoined) ...[
+                        Container(
+                          width: 7,
+                          height: 7,
+                          margin: const EdgeInsets.only(right: 6),
+                          decoration: const BoxDecoration(
+                            color: AppColors.primary,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      ],
+                      Expanded(
+                        child: Text(
+                          subtitleText,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-            child: Center(
-              child: Text(
-                '#',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  color: isJoined ? AppColors.primary : AppColors.textSecondary,
+            const SizedBox(width: 10),
+            SizedBox(
+              height: 34,
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: isJoined
+                      ? const Color(0xFFF0F2F5)
+                      : AppColors.primary,
+                  foregroundColor: isJoined
+                      ? AppColors.textPrimary
+                      : Colors.white,
+                  side: BorderSide.none,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  minimumSize: const Size(0, 34),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                onPressed: () {
+                  ref
+                      .read(channelsViewModelProvider.notifier)
+                      .toggleJoin(channel.id);
+                },
+                child: Text(
+                  isJoined ? 'Đã tham gia' : 'Tham gia',
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ),
-          ),
-          title: Text(
-            channel.name,
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-          ),
-          subtitle: channel.description != null
-              ? Text(
-                  channel.description!,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: AppColors.textSecondary,
-                  ),
-                )
-              : null,
-          trailing: OutlinedButton(
-            style: OutlinedButton.styleFrom(
-              backgroundColor: isJoined
-                  ? Colors.transparent
-                  : AppColors.primary,
-              foregroundColor: isJoined
-                  ? AppColors.textSecondary
-                  : Colors.white,
-              side: BorderSide(
-                color: isJoined ? AppColors.border : AppColors.primary,
-              ),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-            ),
-            onPressed: () {
-              ref
-                  .read(channelsViewModelProvider.notifier)
-                  .toggleJoin(channel.id);
-            },
-            child: Text(
-              isJoined ? 'Đã tham gia' : 'Tham gia',
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-            ),
-          ),
-          onTap: () => _navigateToChannelPosts(channel),
+          ],
         ),
       ),
     );
