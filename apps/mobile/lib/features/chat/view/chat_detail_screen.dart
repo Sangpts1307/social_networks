@@ -6,6 +6,7 @@ import '../../../core/utils/date_time_formatter.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../data/models/chat_model.dart';
 import '../../auth/view_model/auth_view_model.dart';
+import '../../profile/view/user_profile_screen.dart';
 import '../view_model/chat_view_model.dart';
 
 class ChatDetailScreen extends ConsumerStatefulWidget {
@@ -69,61 +70,66 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final currentUserId = ref.watch(authViewModelProvider).user?.id ?? '';
+    final currentUser = ref.watch(authViewModelProvider).user;
+    final currentUserId = currentUser?.id ?? '';
     final chatState = ref.watch(chatViewModelProvider);
     final messages = chatState.messagesByConvId[widget.conversation.id] ?? [];
-    final senderNames = {
-      for (final user in chatState.directory) user.id: user.displayName,
+    final directoryById = {
+      for (final user in chatState.directory) user.id: user,
     };
-    final myName = ref.watch(authViewModelProvider).user?.displayName ?? 'Bạn';
+    final myName = currentUser?.displayName ?? 'Bạn';
+    final isGroup = widget.conversation.type == 'group';
+    final title = widget.conversation.title ?? 'Tin nhắn';
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: Colors.white,
       appBar: AppBar(
-        titleSpacing: 0,
-        title: Row(
-          children: [
-            AppAvatar(name: widget.conversation.title ?? 'Chat', size: 36),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        centerTitle: true,
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(0.5),
+          child: Divider(height: 0.5, thickness: 0.5, color: AppColors.border),
+        ),
+        title: isGroup
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    widget.conversation.title ?? 'Tin nhắn',
+                    title,
                     style: const TextStyle(
                       fontSize: 16,
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
+                  const SizedBox(height: 1),
                   Text(
-                    widget.conversation.type == 'group'
-                        ? '${widget.conversation.memberCount} thành viên'
-                        : 'Đang hoạt động',
+                    '${widget.conversation.memberCount} thành viên',
                     style: const TextStyle(
-                      fontSize: 11,
-                      color: Color(0xFF10B981),
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                      fontWeight: FontWeight.w400,
                     ),
                   ),
                 ],
+              )
+            : Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 16.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+                overflow: TextOverflow.ellipsis,
               ),
-            ),
-          ],
-        ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.call_outlined, color: AppColors.primary),
-            onPressed: () {},
-          ),
-          IconButton(
-            icon: const Icon(Icons.videocam_outlined, color: AppColors.primary),
-            onPressed: () {},
-          ),
-          IconButton(
             icon: const Icon(
-              Icons.info_outline,
-              color: AppColors.textSecondary,
+              Icons.more_horiz_rounded,
+              color: AppColors.textPrimary,
             ),
             onPressed: () {},
           ),
@@ -132,23 +138,21 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            // Message List
+            // Message List (full-width left-aligned stream like sample 4)
             Expanded(
               child: messages.isEmpty
                   ? Center(
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          AppAvatar(
-                            name: widget.conversation.title ?? 'Chat',
-                            size: 64,
-                          ),
+                          AppAvatar(name: title, size: 64),
                           const SizedBox(height: 12),
                           Text(
-                            widget.conversation.title ?? 'Trò chuyện',
+                            title,
                             style: const TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
+                              color: AppColors.textPrimary,
                             ),
                           ),
                           const SizedBox(height: 6),
@@ -164,99 +168,123 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                     )
                   : ListView.builder(
                       controller: _scrollController,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 16,
-                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
                       itemCount: messages.length,
                       itemBuilder: (context, index) {
                         final msg = messages[index];
-                        final isMe = msg.senderUserId == currentUserId;
+                        final prevMsg = index > 0 ? messages[index - 1] : null;
+                        final isGrouped =
+                            prevMsg != null &&
+                            prevMsg.senderUserId == msg.senderUserId;
 
+                        final isMe = msg.senderUserId == currentUserId;
+                        final directoryUser = directoryById[msg.senderUserId];
                         final senderName = isMe
                             ? myName
-                            : (senderNames[msg.senderUserId] ?? 'Thành viên');
-                        return Align(
-                          alignment: isMe
-                              ? Alignment.centerRight
-                              : Alignment.centerLeft,
-                          child: Column(
-                            crossAxisAlignment: isMe
-                                ? CrossAxisAlignment.end
-                                : CrossAxisAlignment.start,
+                            : (directoryUser?.displayName ?? 'Thành viên');
+                        final senderAvatar = isMe
+                            ? currentUser?.avatarUrl
+                            : directoryUser?.avatarKey;
+
+                        if (isGrouped) {
+                          return Padding(
+                            padding: const EdgeInsets.only(
+                              left: 64,
+                              right: 16,
+                              top: 2,
+                              bottom: 4,
+                            ),
+                            child: Text(
+                              msg.bodyPlaintext,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                height: 1.4,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                          );
+                        }
+
+                        return Padding(
+                          padding: EdgeInsets.only(
+                            left: 16,
+                            right: 16,
+                            top: index == 0 ? 8 : 14,
+                            bottom: 4,
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              if (widget.conversation.type == 'group')
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 4),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      AppAvatar(name: senderName, size: 24),
-                                      const SizedBox(width: 6),
-                                      Text(
-                                        senderName,
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                          color: AppColors.textSecondary,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              Container(
-                                margin: const EdgeInsets.only(bottom: 10),
-                                constraints: BoxConstraints(
-                                  maxWidth:
-                                      MediaQuery.of(context).size.width * 0.75,
-                                ),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 10,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: isMe
-                                      ? AppColors.primary
-                                      : Colors.white,
-                                  borderRadius: BorderRadius.only(
-                                    topLeft: const Radius.circular(16),
-                                    topRight: const Radius.circular(16),
-                                    bottomLeft: Radius.circular(isMe ? 16 : 4),
-                                    bottomRight: Radius.circular(isMe ? 4 : 16),
-                                  ),
-                                  boxShadow: const [
-                                    BoxShadow(
-                                      color: Color(0x0A000000),
-                                      blurRadius: 4,
-                                      offset: Offset(0, 1),
+                              GestureDetector(
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => UserProfileScreen(
+                                      userId: msg.senderUserId,
+                                      displayName: senderName,
+                                      avatarUrl: senderAvatar,
+                                      role: directoryUser?.jobTitle,
                                     ),
-                                  ],
+                                  ),
                                 ),
+                                child: AppAvatar(
+                                  name: senderName,
+                                  avatarUrl: senderAvatar,
+                                  size: 36,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
                                 child: Column(
-                                  crossAxisAlignment: isMe
-                                      ? CrossAxisAlignment.end
-                                      : CrossAxisAlignment.start,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
+                                    Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.baseline,
+                                      textBaseline: TextBaseline.alphabetic,
+                                      children: [
+                                        Flexible(
+                                          child: GestureDetector(
+                                            onTap: () => Navigator.of(context).push(
+                                              MaterialPageRoute(
+                                                builder: (_) => UserProfileScreen(
+                                                  userId: msg.senderUserId,
+                                                  displayName: senderName,
+                                                  avatarUrl: senderAvatar,
+                                                  role: directoryUser?.jobTitle,
+                                                ),
+                                              ),
+                                            ),
+                                            child: Text(
+                                              senderName,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                fontSize: 14.5,
+                                                fontWeight: FontWeight.w700,
+                                                color: AppColors.textPrimary,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          DateTimeFormatter.formatRelativeTime(
+                                            msg.sentAt,
+                                          ),
+                                          style: const TextStyle(
+                                            fontSize: 11.5,
+                                            color: AppColors.textMuted,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 3),
                                     Text(
                                       msg.bodyPlaintext,
-                                      style: TextStyle(
-                                        color: isMe
-                                            ? Colors.white
-                                            : AppColors.textPrimary,
+                                      style: const TextStyle(
                                         fontSize: 15,
-                                        height: 1.35,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      DateTimeFormatter.formatRelativeTime(
-                                        msg.sentAt,
-                                      ),
-                                      style: TextStyle(
-                                        color: isMe
-                                            ? Colors.white70
-                                            : AppColors.textMuted,
-                                        fontSize: 10,
+                                        height: 1.4,
+                                        color: AppColors.textPrimary,
                                       ),
                                     ),
                                   ],
@@ -269,63 +297,94 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                     ),
             ),
 
-            // Message Composer Input Box
+            // Message Composer Input Box (clean full-width bar like sample 4)
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
               decoration: const BoxDecoration(
                 color: Colors.white,
                 border: Border(
                   top: BorderSide(color: AppColors.border, width: 0.5),
                 ),
               ),
-              child: Row(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  IconButton(
-                    icon: const Icon(
-                      Icons.add_circle_outline,
-                      color: AppColors.primary,
-                    ),
-                    onPressed: () {},
-                  ),
-                  Expanded(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF1F5F9),
-                        borderRadius: BorderRadius.circular(20),
+                  TextField(
+                    controller: _messageController,
+                    decoration: InputDecoration(
+                      hintText: 'Nhắn tin tới $title',
+                      hintStyle: const TextStyle(
+                        color: AppColors.textMuted,
+                        fontSize: 14.5,
                       ),
-                      child: TextField(
-                        controller: _messageController,
-                        decoration: const InputDecoration(
-                          hintText: 'Nhập tin nhắn…',
-                          hintStyle: TextStyle(
-                            color: AppColors.textMuted,
-                            fontSize: 14,
-                          ),
-                          border: InputBorder.none,
-                          isDense: true,
-                          contentPadding: EdgeInsets.symmetric(vertical: 10),
-                        ),
-                        maxLines: null,
-                        textInputAction: TextInputAction.send,
-                        onSubmitted: (_) => _sendMessage(),
+                      border: InputBorder.none,
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 6,
                       ),
                     ),
+                    maxLines: null,
+                    textInputAction: TextInputAction.send,
+                    onSubmitted: (_) => _sendMessage(),
                   ),
-                  const SizedBox(width: 6),
-                  _sending
-                      ? const SizedBox(
-                          width: 28,
-                          height: 28,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : IconButton(
-                          icon: const Icon(
-                            Icons.send_rounded,
-                            color: AppColors.primary,
-                          ),
-                          onPressed: _sendMessage,
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      IconButton(
+                        icon: const Icon(
+                          Icons.add_circle_outline_rounded,
+                          color: AppColors.textSecondary,
+                          size: 22,
                         ),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () {},
+                      ),
+                      IconButton(
+                        icon: const Icon(
+                          Icons.alternate_email_rounded,
+                          color: AppColors.textSecondary,
+                          size: 20,
+                        ),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () {},
+                      ),
+                      IconButton(
+                        icon: const Icon(
+                          Icons.sentiment_satisfied_alt_outlined,
+                          color: AppColors.textSecondary,
+                          size: 21,
+                        ),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () {},
+                      ),
+                      const Spacer(),
+                      _sending
+                          ? const SizedBox(
+                              width: 28,
+                              height: 28,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : SizedBox(
+                              height: 34,
+                              child: ElevatedButton(
+                                style: ElevatedButton.styleFrom(
+                                  elevation: 0,
+                                  backgroundColor: AppColors.primary,
+                                  foregroundColor: Colors.white,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                  ),
+                                ),
+                                onPressed: _sendMessage,
+                                child: const Icon(Icons.send_rounded, size: 18),
+                              ),
+                            ),
+                    ],
+                  ),
                 ],
               ),
             ),
