@@ -85,7 +85,8 @@ def _groq(settings, instruction: str, source: str) -> str:
     request = Request(settings.groq_api_base_url.rstrip('/') + '/responses',
                       data=json.dumps(payload).encode(),
                       headers={"Authorization": "Bearer " + settings.groq_api_key,
-                               "Content-Type": "application/json"}, method="POST")
+                               "Content-Type": "application/json",
+                               "User-Agent": "NexaHub-Knowledge/0.1"}, method="POST")
     with build_opener(NoRedirect).open(request, timeout=settings.ai_timeout_seconds) as response:
         raw = response.read(1_048_577)
     if len(raw) > 1_048_576:
