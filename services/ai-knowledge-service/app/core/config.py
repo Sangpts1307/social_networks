@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     groq_api_key: str = ""
     groq_model: str = "qwen/qwen3.8-27b"
     groq_api_base_url: str = "https://api.groq.com/openai/v1"
+    ai_provider_order: str = "gemini,openai,groq"
     ai_model: str = "gpt-5.4-mini"
     ai_api_base_url: str = "https://api.openai.com/v1"
     ai_external_processing_enabled: bool = True

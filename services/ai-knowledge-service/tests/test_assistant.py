@@ -36,6 +36,17 @@ async def http_request(path, headers=None, body=None, method='GET'):
 
 
 class AssistantTests(unittest.TestCase):
+    def test_configured_provider_order_prefers_gemini(self):
+        settings = SimpleNamespace(openai_api_key='openai', gemini_api_key='gemini', groq_api_key='groq',
+                                   ai_provider_order='gemini,openai,groq', ai_max_input_chars=100)
+        with patch('app.services.provider.get_settings', return_value=settings), \
+             patch('app.services.provider._gemini', return_value='Gemini result'), \
+             patch('app.services.provider._openai') as openai, \
+             patch('app.services.provider._groq') as groq:
+            self.assertEqual(generate_suggestion('nguồn', 'summary'), 'Gemini result')
+            openai.assert_not_called()
+            groq.assert_not_called()
+
     def test_provider_falls_back_to_groq_after_openai_and_gemini_fail(self):
         settings = SimpleNamespace(openai_api_key='openai', gemini_api_key='gemini', groq_api_key='groq',
                                    ai_max_input_chars=100)
