@@ -10,7 +10,13 @@ class Settings(BaseSettings):
     learning_gateway_key: str = ""
     learning_service_url: str = "http://127.0.0.1:8083"
     openai_api_key: str = ""
-    ai_model: str = "gpt-5-mini"
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_api_base_url: str = "https://generativelanguage.googleapis.com/v1beta"
+    groq_api_key: str = ""
+    groq_model: str = "qwen/qwen3.8-27b"
+    groq_api_base_url: str = "https://api.groq.com/openai/v1"
+    ai_model: str = "gpt-5.4-mini"
     ai_api_base_url: str = "https://api.openai.com/v1"
     ai_external_processing_enabled: bool = True
     ai_timeout_seconds: int = 30

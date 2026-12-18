@@ -36,6 +36,28 @@ async def http_request(path, headers=None, body=None, method='GET'):
 
 
 class AssistantTests(unittest.TestCase):
+    def test_provider_falls_back_to_groq_after_openai_and_gemini_fail(self):
+        settings = SimpleNamespace(openai_api_key='openai', gemini_api_key='gemini', groq_api_key='groq',
+                                   ai_max_input_chars=100)
+        with patch('app.services.provider.get_settings', return_value=settings), \
+             patch('app.services.provider._openai', side_effect=TimeoutError) as openai, \
+             patch('app.services.provider._gemini', side_effect=TimeoutError) as gemini, \
+             patch('app.services.provider._groq', return_value='Đã tìm thấy') as groq:
+            self.assertEqual(generate_suggestion('nguồn', 'concepts'), 'Đã tìm thấy')
+            openai.assert_called_once()
+            gemini.assert_called_once()
+            groq.assert_called_once()
+
+    def test_provider_stops_at_gemini_when_it_succeeds(self):
+        settings = SimpleNamespace(openai_api_key='openai', gemini_api_key='gemini', groq_api_key='groq',
+                                   ai_max_input_chars=100)
+        with patch('app.services.provider.get_settings', return_value=settings), \
+             patch('app.services.provider._openai', side_effect=TimeoutError), \
+             patch('app.services.provider._gemini', return_value='Gemini result'), \
+             patch('app.services.provider._groq') as groq:
+            self.assertEqual(generate_suggestion('nguồn', 'summary'), 'Gemini result')
+            groq.assert_not_called()
+
     def test_gateway_auth_is_required_and_configuration_is_not_leaked(self):
         settings = SimpleNamespace(ai_gateway_key='x' * 40)
         with patch('app.api.routes.assistant.get_settings', return_value=settings):

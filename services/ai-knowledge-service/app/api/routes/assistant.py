@@ -56,7 +56,9 @@ def learning_get(path: str, identity: dict, request: Request) -> dict:
 @router.get('/status')
 def status():
     settings = get_settings()
-    return {"data": {"provider": "openai", "model": settings.ai_model, "configured": bool(settings.openai_api_key),
+    return {"data": {"provider": "openai", "model": settings.ai_model, "configured": bool(settings.openai_api_key or getattr(settings, 'gemini_api_key', '') or getattr(settings, 'groq_api_key', '')),
+                     "fallback_provider": "gemini", "fallback_configured": bool(getattr(settings, 'gemini_api_key', '')),
+                     "third_provider": "groq", "third_configured": bool(getattr(settings, 'groq_api_key', '')),
                      "external_processing_enabled": settings.ai_external_processing_enabled,
                      "capabilities": ["summary", "concepts", "keyword_search", "concept_curation", "neo4j_sync"], "hybrid_search_ready": False}}
 
