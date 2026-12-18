@@ -4,7 +4,6 @@ import type { AuthUser } from '../../api/auth'
 import { chatApi, type ChatMessageDto, type ConversationDto, type ConversationMemberDto } from '../../api/chat'
 import { refreshUnreadChatCount, unreadChatCount } from '../../api/chatInbox'
 import { socialApi, type DirectoryUserDto } from '../../api/social'
-import { MOCK_CONVERSATIONS } from '../../mock/mockData.js'
 
 interface UiAttachment {
   id: string
@@ -296,36 +295,6 @@ async function loadImageUrls(messages: UiMessage[], conversationId: string) {
     })))
 }
 
-function mapMockConversations(): UiConversation[] {
-  return MOCK_CONVERSATIONS.map((c: any) => ({
-    id: c.id,
-    type: c.type || 'direct',
-    title: c.type === 'group' ? c.title : (c.user?.name || c.title),
-    subtitle: c.type === 'group' ? (c.subtitle || `${c.memberCount || 5} thành viên`) : (c.user?.role || c.subtitle),
-    avatar: c.type === 'group' ? '' : (c.user?.avatar || c.avatar || DEFAULT_AVATAR),
-    online: Boolean(c.user?.online || c.online),
-    lastMessage: c.lastMessage,
-    lastTime: c.lastTime,
-    lastMessageAt: Date.parse(c.lastMessageAt ?? '') || 0,
-    unread: c.unread ?? 0,
-    memberCount: c.memberCount || (c.members?.length ?? (c.type === 'group' ? 5 : 2)),
-    membersLoaded: c.members ? c.members.map((m: any) => ({
-      userId: m.userId || `u-${Math.random()}`,
-      memberRole: m.memberRole || 'member',
-      joinedAt: '2026-09-01T00:00:00Z',
-    })) : undefined,
-    messages: (c.messages ?? []).map((m: any) => ({
-      id: m.id,
-      fromMe: Boolean(m.fromMe),
-      senderName: m.senderName,
-      senderAvatar: m.senderAvatar,
-      text: m.text,
-      time: m.time,
-      attachments: m.attachments ?? [],
-    })),
-  }))
-}
-
 async function loadConversationDetails(conv: UiConversation) {
   if (!apiConnected.value || !props.token) return
   try {
@@ -365,12 +334,7 @@ async function loadConversationDetails(conv: UiConversation) {
 
 async function loadInitial() {
   if (!props.token) {
-    conversations.value = mapMockConversations()
-    const firstConversation = filteredConversations.value[0]
-    if (firstConversation) {
-      activeConvId.value = firstConversation.id
-      firstConversation.unread = 0
-    }
+    errorMsg.value = 'Cần đăng nhập để tải tin nhắn.'
     return
   }
 

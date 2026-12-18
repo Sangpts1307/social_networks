@@ -95,6 +95,9 @@ function get<T>(path: string, token: string): Promise<T> {
 }
 
 export const learningApi = {
+  leaderboard(token: string) {
+    return get<{ data: { user_id: string; points_balance: number }[] }>('/rewards/leaderboard', token)
+  },
   topics(token: string) {
     return get<{ data: KnowledgeTopic[] }>('/topics', token)
   },

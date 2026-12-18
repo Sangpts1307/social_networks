@@ -8,19 +8,21 @@
 #graph{background-color:#fff;background-image:linear-gradient(#d9e0e866 1px,transparent 1px),linear-gradient(90deg,#d9e0e866 1px,transparent 1px),linear-gradient(#c5ced777 1px,transparent 1px),linear-gradient(90deg,#c5ced777 1px,transparent 1px);background-size:20px 20px,20px 20px,100px 100px,100px 100px}.graph-edge{opacity:.7;stroke-width:1.8}.graph-edge.highlight{opacity:1;stroke-width:2.8}.graph-node circle{filter:none;stroke-width:2.5}.graph-node.active circle,.graph-node.active rect,.graph-node.active path{stroke:#263244;stroke-width:4}.graph-label{font-size:12px;stroke:#fff;stroke-width:5px}.edge-text{font-size:10px;font-weight:700;fill:#52647b;text-anchor:middle;paint-order:stroke;stroke:#fff;stroke-width:5px;stroke-linejoin:round;pointer-events:none}.edge-text.dim{opacity:.13}.edge-text.highlight{fill:#8c530c;font-size:11px}
 .graph-label{font-size:14px;font-weight:700;stroke:none;fill:#25364d}.graph-kind{font-size:11px;fill:#64748b;text-anchor:middle;pointer-events:none}.graph-node.dim{opacity:.28}.graph-edge.dim{opacity:.12}
 .graph-node{touch-action:none}.graph-node.active{opacity:1;filter:drop-shadow(0 0 10px #d89536aa)}.graph-node.active>circle,.graph-node.active>rect,.graph-node.active>path{stroke:#a35b10!important;stroke-width:6!important}.graph-node.connected{opacity:1}.graph-node.dim{opacity:.12}.graph-edge.highlight{stroke:#a35b10!important;stroke-width:4;opacity:1}.graph-edge.dim{opacity:.04}.edge-text.dim{opacity:.04}
+
+#graph{background:#151515}.graph-edge{stroke:#777!important;opacity:.45;stroke-width:2}.graph-edge.highlight{stroke:#f7f7f7!important;stroke-width:3;opacity:1}.graph-edge.dim{opacity:.05}.graph-node.dim{opacity:.12}.graph-node.active{filter:drop-shadow(0 0 12px #ffffff77)}.graph-node.active>circle,.graph-node.active>rect,.graph-node.active>path{stroke:#fff!important;stroke-width:5!important}.graph-label{fill:#f4f4f4;stroke:#151515;stroke-width:5px;paint-order:stroke;pointer-events:none}.graph-kind{fill:#b7bcc5}.edge-text{fill:#ddd;stroke:#151515}.graph-node circle,.graph-node rect,.graph-node path{filter:none}
 </style>
 </head>
 <body>
 <header><div><h1>Bản đồ tri thức</h1><div id="stats" class="summary">Đang tải dữ liệu…</div></div><a class="back" href="/admin/knowledge-documents">← Quay về tài liệu tri thức</a></header>
 <div class="workspace">
-<section class="canvas-card"><div class="canvas-head"><div><h2 id="graph-title">Mạng tri thức liên kết</h2><div id="graph-subtitle" class="sub">Nhiều tài liệu cùng chia sẻ chủ đề và khái niệm</div></div><div class="canvas-actions"><button id="zoom-out" class="small-btn" title="Thu nhỏ">−</button><button id="reset" class="small-btn" title="Về giữa">Đặt lại</button><button id="zoom-in" class="small-btn" title="Phóng to">+</button></div></div><svg id="graph" role="img" aria-label="Sơ đồ mạng các tài liệu, thực thể và quan hệ"></svg><div class="canvas-foot"><span><i class="swatch" style="background:#d49520"></i>Tài liệu</span><span><i class="swatch" style="background:#718fd0"></i>Khái niệm</span><span><i class="swatch" style="background:#9a7ad0"></i>Phòng ban</span><span><i class="swatch" style="background:#49ad9b"></i>Chủ đề</span><span><i class="swatch" style="background:#e98c88"></i>Thẻ</span><span class="muted">Kéo nút để sắp xếp · Chọn để xem chi tiết · Nhấp đúp để mở cụm</span></div></section>
+<section class="canvas-card"><div class="canvas-head"><div><h2 id="graph-title">Mạng tri thức liên kết</h2><div id="graph-subtitle" class="sub">Nhiều tài liệu cùng chia sẻ chủ đề và khái niệm</div></div><div class="canvas-actions"><button id="zoom-out" class="small-btn" title="Thu nhỏ">−</button><button id="reset" class="small-btn" title="Về giữa">Đặt lại</button><button id="zoom-in" class="small-btn" title="Phóng to">+</button></div></div><svg id="graph" role="img" aria-label="Sơ đồ mạng các tài liệu, thực thể và quan hệ"></svg><div class="canvas-foot"><span><i class="swatch" style="background:#d49520"></i>Tài liệu</span><span><i class="swatch" style="background:#718fd0"></i>Khái niệm</span><span><i class="swatch" style="background:#9a7ad0"></i>Phòng ban</span><span><i class="swatch" style="background:#49ad9b"></i>Chủ đề</span><span><i class="swatch" style="background:#e98c88"></i>Thẻ</span><span class="muted">Kéo nút để dịch chuyển các nút liên kết · Chọn để xem chi tiết · Nhấp đúp để mở cụm</span></div></section>
 <aside class="panel detail-panel"><h2>Khám phá tri thức</h2><input id="search" class="search" type="search" placeholder="Tìm theo tiêu đề hoặc mã…" autocomplete="off"><div id="result-count" class="result-count"></div><div id="results" class="list" style="max-height:190px"></div><hr style="border:0;border-top:1px solid #edf0f4;margin:18px 0"><div class="eyebrow">Chi tiết nút</div><div id="detail" class="empty">Chọn một nút trên sơ đồ để xem thuộc tính và quan hệ.</div></aside></div>
 <script>
 const colors={document:'#d49520',concept:'#718fd0',department:'#9a7ad0',taxonomy:'#49ad9b',tag:'#e98c88'};
 const typeNames={document:'Tài liệu',concept:'Khái niệm',department:'Phòng ban',taxonomy:'Chủ đề',tag:'Thẻ'};
 const svg=document.querySelector('#graph');
 const namespace='http://www.w3.org/2000/svg';
-let nodes=[],edges=[],nodeById=new Map(),adjacency=new Map(),focusId='',selectedId='',visibleIds=new Set(),scale=1,panX=0,panY=0,drag=null;const pointers=new Map();let pinchDistance=0;const nodePositions=new Map();let nodeDrag=null,blockClick=false;
+let nodes=[],edges=[],nodeById=new Map(),adjacency=new Map(),focusId='',selectedId='',hoverId='',visibleIds=new Set(),scale=1,panX=0,panY=0,drag=null;const pointers=new Map();let pinchDistance=0;const nodePositions=new Map();let nodeDrag=null,blockClick=false;
 function svgElement(tag,attributes={}){const item=document.createElementNS(namespace,tag);for(const [name,value] of Object.entries(attributes))item.setAttribute(name,value);return item}
 function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]))}
 function shorten(value,length=25){const text=String(value||'');return text.length>length?text.slice(0,length-1)+'…':text}
@@ -72,7 +74,7 @@ function draw(){
   const group=svgElement('g',{class:'graph-node','data-id':id,tabindex:'0',role:'button','aria-label':node.name});
   if(node.type==='taxonomy')group.append(svgElement('path',{d:`M ${point.x-67} ${point.y} l 33 -55 h 68 l 33 55 l -33 55 h -68 z`,fill:'#e5f5f0',stroke:colors[node.type],'stroke-width':3}));
   else if(node.type==='tag')group.append(svgElement('rect',{x:point.x-68,y:point.y-46,width:136,height:92,rx:14,fill:'#fff0ef',stroke:colors[node.type],'stroke-width':3}));
-  else group.append(svgElement('circle',{cx:point.x,cy:point.y,r:radius,fill:node.type==='document'?'#fff4db':node.type==='concept'?'#e8f0ff':'#f0eafb',stroke:colors[node.type],'stroke-width':3}));
+  else group.append(svgElement('circle',{cx:point.x,cy:point.y,r:radius,fill:node.type==='document'?'#bd8b43':node.type==='concept'?'#768fba':'#a28eb9',stroke:colors[node.type],'stroke-width':3}));
   const caption=svgElement('text',{x:point.x,y:point.y+4,class:'graph-label'});
   const value=node.type==='document'?(node.short_title||node.name):node.name;
   const words=String(value||'').split(' '),lines=[''];
@@ -80,15 +82,16 @@ function draw(){
   lines.forEach((line,index)=>{const span=svgElement('tspan',{x:point.x,dy:index===0?0:19});span.textContent=shorten(line,20);caption.append(span)});group.append(caption);
   if(node.type==='document'){const code=svgElement('text',{x:point.x,y:point.y-32,class:'graph-kind'});code.textContent=node.code;group.append(code)}
   if((degree.get(id)||0)>4){group.append(svgElement('circle',{cx:point.x+radius-3,cy:point.y-radius+4,r:16,fill:'#334155'}));const count=svgElement('text',{x:point.x+radius-3,y:point.y-radius+9,'text-anchor':'middle',fill:'#fff','font-size':'13','font-weight':'700'});count.textContent=degree.get(id);group.append(count)}
-  const title=svgElement('title');title.textContent=node.name;group.append(title);group.addEventListener('click',()=>{if(blockClick){blockClick=false;return}select(id)});group.addEventListener('dblclick',()=>openCluster(id));group.addEventListener('keydown',event=>{if(event.key==='Enter')select(id)});nodeLayer.append(group)
+  const title=svgElement('title');title.textContent=node.name;group.append(title);group.addEventListener('pointerenter',()=>{if(!nodeDrag){hoverId=id;highlight()}});group.addEventListener('pointerleave',()=>{hoverId='';highlight()});group.addEventListener('focus',()=>{hoverId=id;highlight()});group.addEventListener('blur',()=>{hoverId='';highlight()});group.addEventListener('click',()=>{if(blockClick){blockClick=false;return}select(id)});group.addEventListener('dblclick',()=>openCluster(id));group.addEventListener('keydown',event=>{if(event.key==='Enter')select(id)});nodeLayer.append(group)
  }
  document.querySelector('#graph-title').textContent='Mạng tri thức liên kết';document.querySelector('#graph-subtitle').textContent=`${[...visibleIds].filter(id=>nodeById.get(id)?.type==='document').length} tài liệu · ${visibleIds.size} nút · ${visibleEdges.length} quan hệ trong cụm`;setView();highlight();
 }
 function highlight(){
- const activeEdges=[...svg.querySelectorAll('.graph-edge')].filter(edge=>selectedId&&(edge.dataset.source===selectedId||edge.dataset.target===selectedId));
- const connected=new Set([selectedId]);for(const edge of activeEdges){connected.add(edge.dataset.source);connected.add(edge.dataset.target)}
- svg.querySelectorAll('.graph-node').forEach(group=>{const id=group.dataset.id;group.classList.toggle('active',id===selectedId);group.classList.toggle('connected',id!==selectedId&&connected.has(id));group.classList.toggle('dim',Boolean(selectedId)&&!connected.has(id))});
- svg.querySelectorAll('.graph-edge, .edge-text').forEach(item=>{const active=selectedId&&(item.dataset.source===selectedId||item.dataset.target===selectedId);item.classList.toggle('highlight',Boolean(active));item.classList.toggle('dim',Boolean(selectedId)&&!active)});
+ const activeId=hoverId||selectedId;
+ const activeEdges=[...svg.querySelectorAll('.graph-edge')].filter(edge=>activeId&&(edge.dataset.source===activeId||edge.dataset.target===activeId));
+ const connected=new Set([activeId]);for(const edge of activeEdges){connected.add(edge.dataset.source);connected.add(edge.dataset.target)}
+ svg.querySelectorAll('.graph-node').forEach(group=>{const id=group.dataset.id;group.classList.toggle('active',id===activeId);group.classList.toggle('connected',id!==activeId&&connected.has(id));group.classList.toggle('dim',Boolean(activeId)&&!connected.has(id))});
+ svg.querySelectorAll('.graph-edge, .edge-text').forEach(item=>{const active=activeId&&(item.dataset.source===activeId||item.dataset.target===activeId);item.classList.toggle('highlight',Boolean(active));item.classList.toggle('dim',Boolean(activeId)&&!active)});
  for(const edge of activeEdges)edge.parentNode.append(edge);
  const selected=svg.querySelector('.graph-node.active');if(selected)selected.parentNode.append(selected);
 }
@@ -125,16 +128,19 @@ svg.addEventListener('pointermove',event=>{
  if(nodeDrag){
   const dx=event.clientX-nodeDrag.x,dy=event.clientY-nodeDrag.y;
   if(!nodeDrag.moved&&Math.hypot(dx,dy)<4)return;
-  if(!nodeDrag.moved){nodeDrag.moved=true;svg.setPointerCapture(event.pointerId);svg.classList.add('dragging')}
+  if(!nodeDrag.moved){nodeDrag.moved=true;hoverId=nodeDrag.id;svg.setPointerCapture(event.pointerId);svg.classList.add('dragging')}
   const box=svg.getBoundingClientRect(),base=layout(visibleIds).get(nodeDrag.id);
-  nodePositions.set(nodeDrag.id,{x:base.x+dx*1900/(box.width*scale),y:base.y+dy*1520/(box.height*scale)});
+  const moveX=dx*1900/(box.width*scale),moveY=dy*1520/(box.height*scale);
+  nodePositions.set(nodeDrag.id,{x:base.x+moveX,y:base.y+moveY});
+  const linked=new Set(neighbors(nodeDrag.id).map(item=>item.other).filter(id=>visibleIds.has(id)));
+  for(const id of linked){const point=layout(visibleIds).get(id);if(point)nodePositions.set(id,{x:point.x+moveX*.35,y:point.y+moveY*.35})}
   nodeDrag.x=event.clientX;nodeDrag.y=event.clientY;draw();return
  }
  if(!drag)return;const box=svg.getBoundingClientRect();panX+=(event.clientX-drag.x)*1900/(box.width*scale);panY+=(event.clientY-drag.y)*1520/(box.height*scale);drag={x:event.clientX,y:event.clientY};setView()
 });
 function stopPointer(event){
  if(nodeDrag?.moved){blockClick=true;setTimeout(()=>{blockClick=false},80)}
- pointers.delete(event.pointerId);nodeDrag=null;drag=null;pinchDistance=0;svg.classList.remove('dragging')
+ pointers.delete(event.pointerId);nodeDrag=null;drag=null;pinchDistance=0;hoverId='';highlight();svg.classList.remove('dragging')
 }
 svg.addEventListener('pointerup',stopPointer);svg.addEventListener('pointercancel',stopPointer);
 svg.addEventListener('wheel',event=>{event.preventDefault();zoomAt(Math.exp(-event.deltaY*(event.ctrlKey?.012:.0015)),event.clientX,event.clientY)},{passive:false});
@@ -142,6 +148,6 @@ document.querySelector('#zoom-in').onclick=()=>{const box=svg.getBoundingClientR
 document.querySelector('#zoom-out').onclick=()=>{const box=svg.getBoundingClientRect();zoomAt(1/1.3,box.left+box.width/2,box.top+box.height/2)};
 document.querySelector('#reset').onclick=()=>{scale=1;panX=0;panY=0;setView()};
 document.querySelector('#search').addEventListener('input',renderResults);
-fetch('/admin/knowledge-graph-demo/data',{cache:'no-store'}).then(response=>{if(!response.ok)throw Error('Không tải được dữ liệu');return response.json()}).then(data=>{nodes=data.nodes;edges=data.edges;nodeById=new Map(nodes.map(node=>[node.id,node]));for(const edge of edges){for(const [id,other] of [[edge.source,edge.target],[edge.target,edge.source]]){if(!adjacency.has(id))adjacency.set(id,[]);adjacency.get(id).push({other,edge})}}document.querySelector('#stats').textContent=`${nodes.filter(node=>node.type==='document').length} tài liệu · ${nodes.length} nút · ${edges.length} quan hệ`;focusId=nodeById.has('document:'+new URLSearchParams(location.search).get('document'))?'document:'+new URLSearchParams(location.search).get('document'):'document:KB-GOV-001';draw();select(focusId);selectedId='';highlight()}).catch(error=>document.querySelector('#stats').textContent=error.message);
+fetch('/admin/knowledge-graph-demo/data',{cache:'no-store'}).then(response=>{if(!response.ok)throw Error('Không tải được dữ liệu');return response.json()}).then(data=>{nodes=data.nodes;edges=data.edges;nodeById=new Map(nodes.map(node=>[node.id,node]));for(const edge of edges){for(const [id,other] of [[edge.source,edge.target],[edge.target,edge.source]]){if(!adjacency.has(id))adjacency.set(id,[]);adjacency.get(id).push({other,edge})}}document.querySelector('#stats').textContent=`${nodes.filter(node=>node.type==='document').length} tài liệu · ${nodes.length} nút · ${edges.length} quan hệ`;focusId=nodeById.has('document:'+new URLSearchParams(location.search).get('document'))?'document:'+new URLSearchParams(location.search).get('document'):'document:KB-GOV-001';draw();select(focusId);highlight()}).catch(error=>document.querySelector('#stats').textContent=error.message);
 </script>
 </body></html>

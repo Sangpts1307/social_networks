@@ -44,7 +44,7 @@ const emit = defineEmits<{
 }>()
 
 const apiPosts = ref<any[] | null>([])
-const posts = computed(() => apiPosts.value ?? insidePosts.value)
+const posts = computed(() => apiPosts.value ?? [])
 const apiConnected = ref(false)
 const socialBusy = ref(false)
 const socialError = ref('')

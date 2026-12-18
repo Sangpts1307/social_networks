@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import type { KnowledgeTopic, QuestionDetail } from '../../api/learning'
-import { MOCK_USERS } from '../../mock/mockData.js'
 
 const props = withDefaults(
   defineProps<{
@@ -39,55 +38,11 @@ const categoryName = computed(() => {
   return c ? c.name : 'Quy trình & Phương pháp'
 })
 
-const authorName = computed(() => {
-  const user = MOCK_USERS.find((u) => u.id === props.question.author_user_id)
-  if (user) return user.name
-  if (props.question.author_user_id.length > 20) {
-    return 'Trần Viễn'
-  }
-  return props.question.author_user_id || 'Trần Viễn'
-})
-
-const authorAvatar = computed(() => {
-  const user = MOCK_USERS.find((u) => u.id === props.question.author_user_id)
-  return user?.avatar || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=80&auto=format&fit=crop&q=80'
-})
-
-const recommendedExperts = ref([
-  {
-    name: 'Trần Viễn',
-    role: 'CEO',
-    avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=80&auto=format&fit=crop&q=80'
-  },
-  {
-    name: 'Võ Thành Luân',
-    role: 'Senior Backend & AI Specialist',
-    avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=80&auto=format&fit=crop&q=80'
-  }
-])
-
-const followers = ref([
-  {
-    name: 'Phạm Phát',
-    role: 'Solutions Architect',
-    avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=80&auto=format&fit=crop&q=80'
-  }
-])
-
-const similarQuestions = ref([
-  {
-    id: 'sim-1',
-    title: 'Xử lý thế nào khi khách hàng nói "Chúng tôi đang làm việc với một đối thủ khác"?',
-    time: '981 ngày trước',
-    votes: 3
-  },
-  {
-    id: 'sim-2',
-    title: 'Quy trình đàm phán giải pháp doanh nghiệp B2B hiệu quả',
-    time: '450 ngày trước',
-    votes: 5
-  }
-])
+const authorName = computed(() => props.question.author_user_id)
+const authorAvatar = computed(() => '')
+const recommendedExperts = ref<{ name: string; role: string; avatar: string }[]>([])
+const followers = ref<{ name: string; role: string; avatar: string }[]>([])
+const similarQuestions = ref<{ id: string; title: string; time: string; votes: number }[]>([])
 
 function formattedDate(value: string): string {
   if (!value) return 'Vừa xong'

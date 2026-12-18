@@ -18,6 +18,29 @@ from app.models.curated_concept import CuratedConcept
 router = APIRouter(prefix="/ai/curation", tags=["AI curation"], dependencies=[Depends(actor)])
 
 
+@router.get("/sources/{source_type}/{source_id}/graph")
+def source_graph(source_type: Literal["question", "document"], source_id: UUID,
+                 request: Request, identity: dict = Depends(actor)):
+    """Return only a graph whose source Learning still permits this caller to read."""
+    digest = source_snapshot(source_type, source_id, identity, request)
+    settings = get_settings()
+    try:
+        with GraphDatabase.driver(settings.neo4j_uri, auth=(settings.neo4j_username, settings.neo4j_password)) as driver:
+            records, _, _ = driver.execute_query("""
+                MATCH (s:KnowledgeSource {organization_id: $org, source_type: $source_type,
+                                          source_id: $source_id, source_hash: $source_hash})
+                      -[:HAS_CONCEPT]->(c:CuratedConcept {organization_id: $org})
+                RETURN c.concept_id AS id, c.name AS name, c.description AS description
+                ORDER BY name LIMIT 100
+            """, org=identity["organization"], source_type=source_type,
+                 source_id=str(source_id), source_hash=digest)
+    except Exception:
+        raise HTTPException(502, "Neo4j unavailable.") from None
+    return {"data": {"source": {"type": source_type, "id": str(source_id)},
+                     "concepts": [{"id": row["id"], "name": row["name"],
+                                   "description": row["description"]} for row in records]}}
+
+
 def db_session():
     engine = create_engine(get_settings().database_url, pool_pre_ping=True)
     try:
