@@ -3,23 +3,19 @@ import { computed, onMounted, ref } from 'vue'
 import type { AuthUser } from '../../api/auth'
 import { profileApi, type AccountProfile } from '../../api/profile'
 import { socialApi, type SocialPostDto } from '../../api/social'
-import { insidePosts, seedPersonalPosts } from './insidePosts'
 
 const props = defineProps<{ user: AuthUser; token: string; channelMap?: Record<string, string> }>()
 const emit = defineEmits<{ (e: 'back'): void; (e: 'settings'): void; (e: 'comment', postId: string): void; (e: 'share', post: any): void }>()
 const profile = ref<AccountProfile | null>(null)
 const followers = ref<number | null>(null)
 const following = ref<number | null>(null)
-const apiPosts = ref<any[] | null>(null)
+const apiPosts = ref<any[]>([])
 const postToDelete = ref<any | null>(null)
 const deletingPost = ref(false)
 const deleteError = ref('')
 const avatar = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=240&auto=format&fit=crop&q=85'
 
-const myPosts = computed(() => {
-  if (apiPosts.value !== null) return apiPosts.value
-  return insidePosts.value.filter(post => post.author === props.user.display_name || post.authorId === props.user.id)
-})
+const myPosts = computed(() => apiPosts.value)
 
 function mapDtoToPost(dto: SocialPostDto) {
   const body = dto.body_markdown || dto.body_plaintext || ''
@@ -50,12 +46,8 @@ async function confirmDeletePost() {
   deletingPost.value = true
   deleteError.value = ''
   try {
-    if (apiPosts.value !== null) {
-      await socialApi.deletePost(props.token, post.id)
-      apiPosts.value = apiPosts.value.filter(item => item.id !== post.id)
-    } else {
-      insidePosts.value = insidePosts.value.filter(item => item.id !== post.id)
-    }
+    await socialApi.deletePost(props.token, post.id)
+    apiPosts.value = apiPosts.value.filter(item => item.id !== post.id)
     postToDelete.value = null
   } catch (cause) {
     deleteError.value = cause instanceof Error ? cause.message : 'Không xóa được bài viết.'
@@ -76,7 +68,6 @@ async function toggleLike(post: any) {
 }
 
 onMounted(async () => {
-  seedPersonalPosts(props.user.display_name)
   try { profile.value = await profileApi.me(props.token) } catch { /* Show signed-in user details. */ }
   try {
     const body = await socialApi.followStats(props.token)
@@ -88,7 +79,7 @@ onMounted(async () => {
     if (Array.isArray(page?.data)) {
       apiPosts.value = page.data.map(mapDtoToPost)
     }
-  } catch { /* Fallback to seeded personal posts when API is offline. */ }
+  } catch (cause) { deleteError.value = cause instanceof Error ? cause.message : 'Không tải được bài viết.' }
 })
 </script>
 

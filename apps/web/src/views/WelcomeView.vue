@@ -3,10 +3,18 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { canOpenAdmin, type AuthUser } from '../api/auth'
 import PortalShell from '../components/layout/PortalShell.vue'
 import { portalCategory } from '../components/layout/portalState'
-import { MOCK_APPS, MOCK_ANNOUNCEMENTS } from '../mock/mockData.js'
+import { socialApi } from '../api/social'
+const apps = [
+  { id: 'inside', name: 'Base Inside', desc: 'Mạng xã hội Doanh nghiệp', icon: 'hub', color: 'bg-purple-500', category: 'INFO+' },
+  { id: 'message', name: 'Base Message', desc: 'Chat nhóm & Trao đổi trực tiếp', icon: 'chat', color: 'bg-sky-500', category: 'WORK+' },
+  { id: 'square', name: 'Base Square', desc: 'Hỏi đáp & Quản trị Tri thức', icon: 'school', color: 'bg-emerald-500', category: 'INFO+' },
+  { id: 'admin', name: 'Phân hệ Quản trị', desc: 'Quản trị & Kiểm duyệt nội dung', icon: 'admin_panel_settings', color: 'bg-slate-700', category: 'ADMIN' },
+]
+const announcements = ref<{ id: string; title: string; author: string; date: string }[]>([])
 
 const props = defineProps<{
   user: AuthUser
+  token: string
 }>()
 
 const emit = defineEmits<{
@@ -32,6 +40,9 @@ function updateClock() {
 
 onMounted(() => {
   updateClock()
+  void socialApi.posts(props.token, { post_type: 'announcement', limit: 5 }).then(({ data }) => {
+    announcements.value = data.map(post => ({ id: post.id, title: post.title || post.body_plaintext, author: post.author_user_id, date: post.published_at ? new Date(post.published_at).toLocaleDateString('vi-VN') : '' }))
+  }).catch(() => { announcements.value = [] })
   timer = window.setInterval(updateClock, 1000)
 })
 
@@ -40,7 +51,7 @@ onUnmounted(() => {
 })
 
 const filteredApps = computed(() => {
-  return MOCK_APPS.filter((app: any) => {
+  return apps.filter((app: any) => {
     if (app.id === 'admin' && !canOpenAdmin(props.user)) return false
     const matchCat =
       activeCategory.value === 'ALL' ||
@@ -130,12 +141,12 @@ const filteredApps = computed(() => {
         <!-- Notification list rows -->
         <div class="space-y-1.5 text-xs text-white/90">
           <div
-            v-for="ann in MOCK_ANNOUNCEMENTS"
+            v-for="ann in announcements"
             :key="ann.id"
             class="flex items-center justify-between p-2 rounded-lg bg-black/20 hover:bg-black/30 transition cursor-pointer"
           >
             <div class="flex items-center gap-2.5 truncate">
-              <img :src="ann.avatar" class="w-5 h-5 rounded-full object-cover flex-shrink-0">
+              
               <span class="font-bold truncate">{{ ann.title }}</span>
             </div>
             <span class="text-[11px] text-white/60 flex-shrink-0">{{ ann.author }}, {{ ann.date }}</span>

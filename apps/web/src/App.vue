@@ -273,8 +273,9 @@ function onSquareTabChange(tab: string) {
 
     <!-- Portal / Welcome Screen (01-welcome.html - ĐÃ TINH GỌN THEO YÊU CẦU) -->
     <WelcomeView
-      v-else-if="currentView === 'welcome' && activeUser"
+      v-else-if="currentView === 'welcome' && activeUser && token"
       :user="activeUser"
+      :token="token"
       @logout="logout()"
       @select-app="openApplication"
     />

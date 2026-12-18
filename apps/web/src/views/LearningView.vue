@@ -11,14 +11,6 @@ import {
 import DocumentDetailView from '../components/base-square/DocumentDetailView.vue'
 import AskQuestionView from '../components/base-square/AskQuestionView.vue'
 import QuestionDetailView from '../components/base-square/QuestionDetailView.vue'
-import {
-  MOCK_LIBRARY_DOCUMENTS,
-  MOCK_GRAPH_DATA,
-  MOCK_LEADERBOARD,
-  MOCK_SEARCH_RESULTS,
-  MOCK_QA_QUESTIONS,
-  MOCK_USERS
-} from '../mock/mockData.js'
 
 type SquareTab = 'questions' | 'knowledge' | 'library' | 'reward' | 'profile' | 'admin' | 'search'
 
@@ -64,15 +56,24 @@ const errorMessage = ref('')
 const qaFilter = ref<'following' | 'mine' | 'assigned' | 'answered' | 'unanswered'>('following')
 const qaSort = ref<'latest' | 'trending' | 'votes' | 'rewards'>('latest')
 
-// Mock state for sub-modules
-const libraryDocs = ref([...MOCK_LIBRARY_DOCUMENTS])
+const libraryDocs = computed(() => items.value.map(item => ({
+  id: item.id, title: item.title, type: 'DOCX', size: '', author: item.topic_name,
+  date: formattedDate(item.published_at), views: 0, downloads: 0, isIndexed: false,
+})))
 const libraryCategory = ref('ALL')
-const graphNodes = ref(MOCK_GRAPH_DATA.nodes)
-const graphLinks = ref(MOCK_GRAPH_DATA.links)
-const selectedGraphNode = ref(graphNodes.value[0])
-const leaderboard = ref([...MOCK_LEADERBOARD])
-const searchResults = ref([...MOCK_SEARCH_RESULTS])
-const searchInput = ref('Knowledge Graph và Microservices')
+const graphNodes = ref<{id: string; x: number; y: number; r: number; name?: string; label?: string; type?: string; role?: string; color?: string}[]>([])
+const graphLinks = ref<{source: string; target: string; label: string}[]>([])
+const selectedGraphNode = ref<(typeof graphNodes.value)[number]>()
+const leaderboard = ref<{rank: number; name: string; role: string; points: string; avatar: string; badge: string}[]>([])
+const searchResults = computed(() => {
+  const q = searchInput.value.trim().toLocaleLowerCase('vi')
+  if (!q) return []
+  return [
+    ...items.value.filter(item => `${item.title} ${item.summary ?? ''}`.toLocaleLowerCase('vi').includes(q)).map(item => ({id: item.id, type: 'Tài liệu', typeColor: 'bg-blue-100 text-blue-700', title: item.title, snippet: item.summary ?? '', matchScore: 'Khớp từ khóa', relation: item.topic_name})),
+    ...questions.value.filter(item => `${item.title} ${item.body_plaintext ?? ''}`.toLocaleLowerCase('vi').includes(q)).map(item => ({id: item.id, type: 'Hỏi đáp', typeColor: 'bg-emerald-100 text-emerald-700', title: item.title, snippet: item.body_plaintext ?? '', matchScore: 'Khớp từ khóa', relation: getTopicName(item)})),
+  ]
+})
+const searchInput = ref('')
 
 function showAlert(text: string): void {
   if (typeof window !== 'undefined') {
@@ -151,6 +152,8 @@ async function refresh(): Promise<void> {
     topics.value = (await learningApi.topics(props.token)).data
     await loadItems()
     await loadQuestions()
+    const ranks = (await learningApi.leaderboard(props.token)).data
+    leaderboard.value = ranks.map((row, index) => ({rank: index + 1, name: row.user_id, role: 'Thành viên', points: `${row.points_balance} điểm`, avatar: '', badge: ''}))
   } catch (error) {
     errorMessage.value = message(error, 'Không thể kết nối Learning Service.')
     loading.value = false
@@ -228,8 +231,13 @@ function getNode(id: string) {
   return graphNodes.value.find((n) => n.id === id)
 }
 
-function handleDownload(title: string) {
-  window.alert(`Đang tải xuống: ${title}\n(Tài liệu lưu trữ an toàn trong kho lưu trữ Base Square).`)
+async function handleDownload(documentId: string) {
+  try {
+    const { data } = await learningApi.documentDownload(props.token, documentId)
+    window.open(data.url, '_blank', 'noopener,noreferrer')
+  } catch (error) {
+    errorMessage.value = message(error, 'Không thể tải tài liệu.')
+  }
 }
 
 function getScore(q: any): number {
@@ -251,13 +259,11 @@ function getBodySnippet(q: any): string {
 function getAuthorName(q: any): string {
   if (q.author_name) return q.author_name
   if (q.author) return q.author
-  const found = MOCK_USERS.find((u: any) => u.id === q.author_user_id)
-  return found?.name || 'Trần Viễn'
+  return q.author_user_id || 'Không rõ tác giả'
 }
 
-function getAuthorAvatar(q: any): string {
-  const found = MOCK_USERS.find((u: any) => u.id === q.author_user_id)
-  return found?.avatar || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=80&auto=format&fit=crop&q=80'
+function getAuthorAvatar(_q: any): string {
+  return ''
 }
 
 function getTopicName(q: any): string {
@@ -272,7 +278,7 @@ function getCategoryName(q: any): string | null {
 }
 
 const displayedQuestions = computed(() => {
-  let list: any[] = questions.value.length ? [...questions.value] : [...MOCK_QA_QUESTIONS]
+  let list: any[] = [...questions.value]
   if (selectedTopicId.value) {
     list = list.filter((q: any) => q.topic_id === selectedTopicId.value)
   }
@@ -802,7 +808,7 @@ onMounted(refresh)
             <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-purple-500"></span> Danh mục</span>
             <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Tài liệu</span>
           </div>
-          <span class="text-slate-400 font-mono text-[11px]">Neo4j Cypher Engine</span>
+          <span class="text-slate-400 font-mono text-[11px]">Đồ thị tri thức đã duyệt</span>
         </div>
         
         <div class="flex-1 bg-slate-50/40 relative overflow-auto">
@@ -937,7 +943,7 @@ onMounted(refresh)
         <div class="flex items-center justify-between pb-2 border-b border-slate-200">
           <div>
             <h1 class="text-base font-bold text-slate-900 leading-tight">Thư viện tài liệu học tập &amp; Tri thức</h1>
-            <p class="text-xs text-slate-500 mt-0.5">Kho văn bản đã xuất bản và lập chỉ mục vào Cây tri thức AI</p>
+            <p class="text-xs text-slate-500 mt-0.5">Kho văn bản đã xuất bản và bạn có quyền truy cập</p>
           </div>
           <span class="text-xs text-slate-500">{{ libraryDocs.length }} tài liệu</span>
         </div>
@@ -970,7 +976,7 @@ onMounted(refresh)
               <button
                 type="button"
                 class="px-3 py-1.5 rounded bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold cursor-pointer border-none"
-                @click="handleDownload(doc.title)"
+                @click="handleDownload(doc.id)"
               >
                 Tải xuống
               </button>
@@ -1124,7 +1130,7 @@ onMounted(refresh)
     >
       <div class="bg-white border border-slate-200 rounded-lg p-6 shadow-xs text-center space-y-3">
         <h1 class="text-xl font-bold text-slate-900">Tìm kiếm Tri thức &amp; Chuyên gia AI</h1>
-        <p class="text-slate-500">Tích hợp Vector Embeddings + Neo4j Graph RAG</p>
+        <p class="text-slate-500">Tìm theo từ khóa trong tài liệu và hỏi đáp đã tải</p>
         <div class="relative max-w-md mx-auto">
           <input
             v-model="searchInput"
