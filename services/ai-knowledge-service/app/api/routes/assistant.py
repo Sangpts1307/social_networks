@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from app.core.config import get_settings
 from app.services.provider import generate_suggestion, NoRedirect
+from neo4j import GraphDatabase
 
 
 def actor(request: Request) -> dict:
@@ -89,5 +90,34 @@ def search(request: Request, q: str, identity: dict = Depends(actor)):
     query = urlencode({'q': q})
     questions = learning_get('/questions?' + query, identity, request)
     documents = learning_get('/knowledge-items?' + query, identity, request)
-    return {"data": {"questions": questions['data'], "documents": documents['data']},
-            "meta": {"mode": "keyword", "question_next_cursor": questions.get('meta', {}).get('next_cursor'), "hybrid_search_ready": False}}
+    graph_sources = []
+    settings = get_settings()
+    try:
+        with GraphDatabase.driver(settings.neo4j_uri, auth=(settings.neo4j_username, settings.neo4j_password)) as driver:
+            rows, _, _ = driver.execute_query("""
+                MATCH (s:KnowledgeSource {organization_id: $org})-[:HAS_CONCEPT]->
+                      (c:CuratedConcept {organization_id: $org})
+                WHERE toLower(c.name) CONTAINS toLower($query)
+                RETURN DISTINCT s.source_type AS source_type, s.source_id AS source_id,
+                                s.source_hash AS source_hash, c.name AS concept
+                LIMIT 50
+            """, org=identity['organization'], query=q.strip())
+        from app.api.routes.curation import source_snapshot
+        for row in rows:
+            if row['source_type'] not in ('document', 'question'):
+                continue
+            try:
+                source_id = UUID(row['source_id'])
+                if source_snapshot(row['source_type'], source_id, identity, request) != row['source_hash']:
+                    continue
+            except (HTTPException, ValueError, TypeError):
+                continue
+            graph_sources.append({'source_type': row['source_type'], 'source_id': row['source_id'],
+                                  'matched_concept': row['concept']})
+            if len(graph_sources) >= 20:
+                break
+    except Exception:
+        graph_sources = []
+    return {"data": {"questions": questions['data'], "documents": documents['data'],
+                     "graph_sources": graph_sources},
+            "meta": {"mode": "keyword_graph", "question_next_cursor": questions.get('meta', {}).get('next_cursor'), "hybrid_search_ready": False}}

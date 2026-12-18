@@ -36,6 +36,20 @@ async def http_request(path, headers=None, body=None, method='GET'):
 
 
 class AssistantTests(unittest.TestCase):
+    def test_graph_search_excludes_sources_learning_denies(self):
+        from app.api.routes.assistant import search
+        from fastapi import HTTPException
+        source_id = '70000000-0000-4000-8000-000000000001'
+        rows = [{'source_type': 'document', 'source_id': source_id, 'source_hash': 'hash', 'concept': 'Thử việc'}]
+        identity = {'organization': '10000000-0000-4000-8000-000000000001'}
+        with patch('app.api.routes.assistant.learning_get', return_value={'data': []}), \
+             patch('app.api.routes.assistant.get_settings', return_value=SimpleNamespace(neo4j_uri='bolt://test', neo4j_username='u', neo4j_password='p')), \
+             patch('app.api.routes.assistant.GraphDatabase.driver') as driver, \
+             patch('app.api.routes.curation.source_snapshot', side_effect=HTTPException(403)):
+            driver.return_value.__enter__.return_value.execute_query.return_value = (rows, None, None)
+            result = search(None, 'Thử việc', identity)
+        self.assertEqual(result['data']['graph_sources'], [])
+
     def test_configured_provider_order_prefers_gemini(self):
         settings = SimpleNamespace(openai_api_key='openai', gemini_api_key='gemini', groq_api_key='groq',
                                    ai_provider_order='gemini,openai,groq', ai_max_input_chars=100)
