@@ -18,6 +18,45 @@ from app.models.curated_concept import CuratedConcept
 router = APIRouter(prefix="/ai/curation", tags=["AI curation"], dependencies=[Depends(actor)])
 
 
+@router.get("/sources/{source_type}/{source_id}/related")
+def related_sources(source_type: Literal["question", "document"], source_id: UUID,
+                    request: Request, identity: dict = Depends(actor)):
+    """Find shared curated concepts and recheck every result with Learning."""
+    digest = source_snapshot(source_type, source_id, identity, request)
+    settings = get_settings()
+    try:
+        with GraphDatabase.driver(settings.neo4j_uri, auth=(settings.neo4j_username, settings.neo4j_password)) as driver:
+            records, _, _ = driver.execute_query("""
+                MATCH (origin:KnowledgeSource {organization_id: $org, source_type: $source_type,
+                                               source_id: $source_id, source_hash: $source_hash})
+                      -[:HAS_CONCEPT]->(concept:CuratedConcept {organization_id: $org})
+                      <-[:HAS_CONCEPT]-(related:KnowledgeSource {organization_id: $org})
+                WHERE related.source_id <> $source_id OR related.source_type <> $source_type
+                RETURN related.source_type AS source_type, related.source_id AS source_id,
+                       related.source_hash AS source_hash,
+                       collect(DISTINCT concept.name) AS shared_concepts
+                ORDER BY size(shared_concepts) DESC LIMIT 50
+            """, org=identity["organization"], source_type=source_type,
+                 source_id=str(source_id), source_hash=digest)
+    except Exception:
+        raise HTTPException(502, "Neo4j unavailable.") from None
+    visible = []
+    for row in records:
+        if row["source_type"] not in ("question", "document"):
+            continue
+        try:
+            candidate_id = UUID(row["source_id"])
+            current_hash = source_snapshot(row["source_type"], candidate_id, identity, request)
+        except (HTTPException, ValueError, TypeError):
+            continue
+        if current_hash == row["source_hash"]:
+            visible.append({"source_type": row["source_type"], "source_id": row["source_id"],
+                            "shared_concepts": row["shared_concepts"]})
+        if len(visible) == 20:
+            break
+    return {"data": visible}
+
+
 @router.get("/sources/{source_type}/{source_id}/graph")
 def source_graph(source_type: Literal["question", "document"], source_id: UUID,
                  request: Request, identity: dict = Depends(actor)):

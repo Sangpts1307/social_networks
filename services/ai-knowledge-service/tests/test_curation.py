@@ -2,6 +2,8 @@ import asyncio
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from fastapi import HTTPException
 from unittest.mock import patch
 
 from sqlalchemy import create_engine
@@ -15,6 +17,26 @@ from test_assistant import http_request
 
 
 class CurationTests(unittest.TestCase):
+    def test_related_sources_excludes_unreadable_or_changed_sources(self):
+        from app.api.routes.curation import related_sources, source_snapshot
+        from uuid import UUID
+        source_id = UUID('70000000-0000-4000-8000-000000000001')
+        allowed = '70000000-0000-4000-8000-000000000002'
+        denied = '70000000-0000-4000-8000-000000000003'
+        identity = {'organization': '10000000-0000-4000-8000-000000000001'}
+        rows = [{'source_type': 'document', 'source_id': allowed, 'source_hash': 'current', 'shared_concepts': ['Thử việc']},
+                {'source_type': 'document', 'source_id': denied, 'source_hash': 'current', 'shared_concepts': ['Thử việc']}]
+        def snapshot(kind, source, *args):
+            if str(source) == denied:
+                raise HTTPException(403)
+            return 'current'
+        with patch('app.api.routes.curation.source_snapshot', side_effect=snapshot), \
+             patch('app.api.routes.curation.get_settings', return_value=SimpleNamespace(neo4j_uri='bolt://test', neo4j_username='u', neo4j_password='p')), \
+             patch('app.api.routes.curation.GraphDatabase.driver') as driver:
+            driver.return_value.__enter__.return_value.execute_query.return_value = (rows, None, None)
+            result = related_sources('document', source_id, None, identity)
+        self.assertEqual([item['source_id'] for item in result['data']], [allowed])
+
     def setUp(self):
         self.file = tempfile.TemporaryDirectory()
         self.engine = create_engine('sqlite:///' + str(Path(self.file.name) / 'curation.sqlite'))
