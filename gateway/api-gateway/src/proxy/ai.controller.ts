@@ -28,9 +28,17 @@ export class AiController {
   concepts(@Query() query: Record<string, unknown>, @Req() req: AuthRequest, @Res() res: Response) {
     return this.forward('/ai/curation/concepts', 'GET', query, undefined, req, res);
   }
+  @Get('ai/curation/concepts/approved')
+  approvedConcepts(@Query() query: Record<string, unknown>, @Req() req: AuthRequest, @Res() res: Response) {
+    return this.forward('/ai/curation/concepts/approved', 'GET', query, undefined, req, res);
+  }
   @Get('ai/curation/pending')
   pendingConcepts(@Req() req: AuthRequest, @Res() res: Response) {
     return this.forward('/ai/curation/pending', 'GET', {}, undefined, req, res);
+  }
+  @Get('ai/curation/graph/approved')
+  approvedGraph(@Req() req: AuthRequest, @Res() res: Response) {
+    return this.forward('/ai/curation/graph/approved', 'GET', {}, undefined, req, res);
   }
   @Get('ai/curation/sources/:sourceType/:sourceId/graph')
   sourceGraph(@Param('sourceType') sourceType: string, @Param('sourceId') sourceId: string,
@@ -51,6 +59,46 @@ export class AiController {
   @Post('ai/curation/concepts/:conceptId/sync')
   syncConcept(@Param('conceptId') id: string, @Req() req: AuthRequest, @Res() res: Response) {
     return this.forward(`/ai/curation/concepts/${encodeURIComponent(id)}/sync`, 'POST', {}, {}, req, res);
+  }
+  @Patch('ai/curation/concepts/:conceptId')
+  editConcept(@Param('conceptId') id: string, @Body() body: unknown, @Req() req: AuthRequest, @Res() res: Response) {
+    return this.forward(`/ai/curation/concepts/${encodeURIComponent(id)}`, 'PATCH', {}, body, req, res);
+  }
+  @Post('ai/curation/concepts/:conceptId/revoke')
+  revokeConcept(@Param('conceptId') id: string, @Req() req: AuthRequest, @Res() res: Response) {
+    return this.forward(`/ai/curation/concepts/${encodeURIComponent(id)}/revoke`, 'POST', {}, {}, req, res);
+  }
+  @Post('ai/curation/concepts/:conceptId/merge')
+  mergeConcept(@Param('conceptId') id: string, @Body() body: unknown, @Req() req: AuthRequest, @Res() res: Response) {
+    return this.forward(`/ai/curation/concepts/${encodeURIComponent(id)}/merge`, 'POST', {}, body, req, res);
+  }
+  @Post('ai/curation/relations')
+  proposeRelation(@Body() body: unknown, @Req() req: AuthRequest, @Res() res: Response) {
+    return this.forward('/ai/curation/relations', 'POST', {}, body, req, res);
+  }
+  @Get('ai/curation/relations')
+  relations(@Query() query: Record<string, unknown>, @Req() req: AuthRequest, @Res() res: Response) {
+    return this.forward('/ai/curation/relations', 'GET', query, undefined, req, res);
+  }
+  @Get('ai/curation/relations/pending')
+  pendingRelations(@Req() req: AuthRequest, @Res() res: Response) {
+    return this.forward('/ai/curation/relations/pending', 'GET', {}, undefined, req, res);
+  }
+  @Post('ai/curation/relations/:relationId/review')
+  reviewRelation(@Param('relationId') id: string, @Body() body: unknown, @Req() req: AuthRequest, @Res() res: Response) {
+    return this.forward(`/ai/curation/relations/${encodeURIComponent(id)}/review`, 'POST', {}, body, req, res);
+  }
+  @Post('ai/curation/relations/:relationId/sync')
+  syncRelation(@Param('relationId') id: string, @Req() req: AuthRequest, @Res() res: Response) {
+    return this.forward(`/ai/curation/relations/${encodeURIComponent(id)}/sync`, 'POST', {}, {}, req, res);
+  }
+  @Patch('ai/curation/relations/:relationId')
+  editRelation(@Param('relationId') id: string, @Body() body: unknown, @Req() req: AuthRequest, @Res() res: Response) {
+    return this.forward(`/ai/curation/relations/${encodeURIComponent(id)}`, 'PATCH', {}, body, req, res);
+  }
+  @Post('ai/curation/relations/:relationId/revoke')
+  revokeRelation(@Param('relationId') id: string, @Req() req: AuthRequest, @Res() res: Response) {
+    return this.forward(`/ai/curation/relations/${encodeURIComponent(id)}/revoke`, 'POST', {}, {}, req, res);
   }
   private async forward(path: string, method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', query: Record<string, unknown>, body: unknown, req: AuthRequest, res: Response) {
     const user = req.identityUser;

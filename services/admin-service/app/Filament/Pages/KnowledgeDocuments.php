@@ -23,6 +23,21 @@ class KnowledgeDocuments extends ModulePlaceholder
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('deleteSelected')
+                ->label(fn () => 'Xóa đã chọn (' . count($this->selectedIds) . ')')
+                ->icon('heroicon-o-trash')
+                ->color('danger')
+                ->requiresConfirmation()
+                ->modalHeading('Xóa các tài liệu đã chọn?')
+                ->modalDescription('Các tài liệu đã chọn sẽ bị xóa khỏi danh sách và kết quả tìm kiếm.')
+                ->visible(fn () => $this->hasDocumentPermission('learning.documents.archive') && count($this->selectedIds) > 0)
+                ->action(fn () => $this->deleteSelected()),
+            Action::make('knowledgeGraph')
+                ->label('Bản đồ tri thức')
+                ->icon('heroicon-o-share')
+                ->color('gray')
+                ->url(route('admin.knowledge-graph-demo'))
+                ->openUrlInNewTab(),
             Action::make('manageTaxonomy')
                 ->label('Quản lý taxonomy')
                 ->color('gray')
@@ -53,6 +68,19 @@ class KnowledgeDocuments extends ModulePlaceholder
 
     /** @var array<int, array<string, mixed>> */
     public array $documents = [];
+
+    /** @var array<int, string> */
+    public array $selectedIds = [];
+
+    public string $orgUnitFilter = 'all';
+
+    public string $topicFilter = 'all';
+
+    public string $categoryFilter = 'all';
+
+    public string $fileFilter = 'all';
+
+    public string $approvalFilter = 'all';
 
     public ?string $activePanel = null;
 
@@ -176,6 +204,71 @@ class KnowledgeDocuments extends ModulePlaceholder
         $this->refreshDocuments();
     }
 
+    public function updatedScope(): void
+    {
+        $this->refreshDocuments();
+    }
+
+    public function updatedOrgUnitFilter(): void
+    {
+        $this->refreshDocuments();
+    }
+
+    public function updatedTopicFilter(): void
+    {
+        if ($this->topicFilter !== 'all' && $this->categoryFilter !== 'all') {
+            $belongs = collect($this->categories)->contains(
+                fn (array $category): bool => $category['id'] === $this->categoryFilter && $category['topic_id'] === $this->topicFilter
+            );
+            if (! $belongs) {
+                $this->categoryFilter = 'all';
+            }
+        }
+        $this->refreshDocuments();
+    }
+
+    public function updatedCategoryFilter(): void
+    {
+        $this->refreshDocuments();
+    }
+
+    public function updatedFileFilter(): void
+    {
+        $this->refreshDocuments();
+    }
+
+    public function updatedApprovalFilter(): void
+    {
+        $this->refreshDocuments();
+    }
+
+    public function toggleSelectPage(): void
+    {
+        $ids = array_column($this->documents, 'id');
+        $this->selectedIds = count($ids) > 0 && count(array_intersect($this->selectedIds, $ids)) === count($ids) ? [] : $ids;
+    }
+
+    public function deleteSelected(): void
+    {
+        abort_unless($this->hasDocumentPermission('learning.documents.archive'), 403);
+        $allowed = collect($this->documents)->pluck('id')->all();
+        $targets = array_values(array_intersect($this->selectedIds, $allowed));
+        if ($targets === []) {
+            return;
+        }
+        $failed = 0;
+        foreach ($targets as $id) {
+            if (app(LearningGatewayClient::class)->send('POST', "documents/{$id}/lifecycle", $this->token(), ['action' => 'delete']) === null) {
+                $failed++;
+            }
+        }
+        $this->selectedIds = [];
+        $this->refreshDocuments();
+        $notice = Notification::make()->title($failed ? "Không thể xóa {$failed} tài liệu đã chọn." : 'Đã xóa các tài liệu đã chọn.');
+        $failed ? $notice->warning() : $notice->success();
+        $notice->send();
+    }
+
     public function save(): void
     {
         $this->validate(['documentTitle' => ['required', 'string', 'max:500'], 'topicId' => ['required', 'uuid'], 'categoryId' => ['nullable', 'uuid'], 'summary' => ['nullable', 'string', 'max:5000']]);
@@ -234,7 +327,28 @@ class KnowledgeDocuments extends ModulePlaceholder
     public function resetFilters(): void
     {
         parent::resetFilters();
+        $this->reset('orgUnitFilter', 'topicFilter', 'categoryFilter', 'fileFilter', 'approvalFilter');
         $this->refreshDocuments();
+    }
+
+    public function activeFilterCount(): int
+    {
+        return (int) ($this->status !== 'all')
+            + (int) ($this->orgUnitFilter !== 'all' || $this->scope !== 'all')
+            + (int) ($this->topicFilter !== 'all')
+            + (int) ($this->categoryFilter !== 'all')
+            + (int) ($this->fileFilter !== 'all')
+            + (int) ($this->approvalFilter !== 'all');
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    public function categoriesForFilter(): array
+    {
+        if ($this->topicFilter === 'all') {
+            return $this->categories;
+        }
+
+        return array_values(array_filter($this->categories, fn (array $category): bool => $category['topic_id'] === $this->topicFilter));
     }
 
     /** @return array<int, array<string, mixed>> */
@@ -249,9 +363,42 @@ class KnowledgeDocuments extends ModulePlaceholder
         if ($this->status !== 'all') {
             $this->documents = array_values(array_filter($this->documents, fn (array $document): bool => $document['document_status'] === $this->status));
         }
-        if ($this->search !== '') {
-            $this->documents = array_values(array_filter($this->documents, fn (array $document): bool => str_contains(mb_strtolower($document['title']), mb_strtolower($this->search))));
+        if ($this->orgUnitFilter === 'internal' || ($this->orgUnitFilter === 'all' && $this->scope === 'internal')) {
+            $this->documents = array_values(array_filter($this->documents, fn (array $document): bool => empty($document['org_unit_id'])));
+        } elseif ($this->orgUnitFilter !== 'all') {
+            $this->documents = array_values(array_filter($this->documents, fn (array $document): bool => ($document['org_unit_id'] ?? null) === $this->orgUnitFilter));
         }
+        if ($this->topicFilter !== 'all') {
+            $this->documents = array_values(array_filter($this->documents, fn (array $document): bool => ($document['topic_id'] ?? null) === $this->topicFilter));
+        }
+        if ($this->categoryFilter !== 'all') {
+            $this->documents = array_values(array_filter($this->documents, fn (array $document): bool => ($document['category_id'] ?? null) === $this->categoryFilter));
+        }
+        if ($this->approvalFilter !== 'all') {
+            $this->documents = array_values(array_filter($this->documents, fn (array $document): bool => ($document['current_version_approval_status'] ?? null) === $this->approvalFilter));
+        }
+        if ($this->fileFilter !== 'all') {
+            $this->documents = array_values(array_filter($this->documents, function (array $document): bool {
+                $hasFile = ! empty($document['current_file_id']);
+                $filename = mb_strtolower((string) ($document['current_filename'] ?? ''));
+                $mime = mb_strtolower((string) ($document['current_file_mime_type'] ?? ''));
+
+                return match ($this->fileFilter) {
+                    'has_file' => $hasFile,
+                    'no_file' => ! $hasFile,
+                    'pdf' => $hasFile && ($mime === 'application/pdf' || str_ends_with($filename, '.pdf')),
+                    'docx' => $hasFile && (str_contains($mime, 'wordprocessingml') || str_ends_with($filename, '.docx')),
+                    'xlsx' => $hasFile && (str_contains($mime, 'spreadsheetml') || str_ends_with($filename, '.xlsx')),
+                    default => true,
+                };
+            }));
+        }
+        if ($this->search !== '') {
+            $needle = mb_strtolower($this->search);
+            $this->documents = array_values(array_filter($this->documents, fn (array $document): bool => str_contains(mb_strtolower($document['title']), $needle) || str_contains(mb_strtolower((string) ($document['current_filename'] ?? '')), $needle)));
+        }
+        $visibleIds = array_column($this->documents, 'id');
+        $this->selectedIds = array_values(array_intersect($this->selectedIds, $visibleIds));
     }
 
     private function refreshTaxonomy(): void

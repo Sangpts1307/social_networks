@@ -1,0 +1,65 @@
+{
+  "cases": [
+    {
+      "query": "Nhân viên mới cần làm gì trong ngày đầu và quy trình hội nhập ra sao?",
+      "document_hit_at_10": false,
+      "reciprocal_rank": 0,
+      "citation_valid": false,
+      "concept_recall": 0.0,
+      "relation_recall": null,
+      "related_recall": 0.0
+    },
+    {
+      "query": "Kết thúc thử việc thì ai xác nhận nhân viên chính thức?",
+      "document_hit_at_10": true,
+      "reciprocal_rank": 1.0,
+      "citation_valid": true,
+      "concept_recall": 1.0,
+      "relation_recall": 0.0,
+      "related_recall": 0.0
+    },
+    {
+      "query": "Ứng viên được phê duyệt tuyển dụng theo quy trình nào?",
+      "document_hit_at_10": true,
+      "reciprocal_rank": 1.0,
+      "citation_valid": true,
+      "concept_recall": 1.0,
+      "relation_recall": null,
+      "related_recall": null
+    },
+    {
+      "query": "Nhân viên nghỉ việc cần bàn giao trách nhiệm và tài sản thế nào?",
+      "document_hit_at_10": true,
+      "reciprocal_rank": 1.0,
+      "citation_valid": true,
+      "concept_recall": 1.0,
+      "relation_recall": null,
+      "related_recall": null
+    },
+    {
+      "query": "Quy định xin nghỉ phép và ghi nhận vắng mặt ở đâu?",
+      "document_hit_at_10": true,
+      "reciprocal_rank": 0.5,
+      "citation_valid": true,
+      "concept_recall": 1.0,
+      "relation_recall": null,
+      "related_recall": null
+    },
+    {
+      "query": "Hồ sơ nhân sự phải lưu trữ và hủy theo quy trình nào?",
+      "document_hit_at_10": true,
+      "reciprocal_rank": 1.0,
+      "citation_valid": true,
+      "concept_recall": 1.0,
+      "relation_recall": null,
+      "related_recall": null
+    }
+  ],
+  "summary": {
+    "document_recall_at_10": 0.833,
+    "mrr": 0.75,
+    "citation_rate": 0.833,
+    "concept_recall": 0.833,
+    "tenant_isolation_passed": true
+  }
+}

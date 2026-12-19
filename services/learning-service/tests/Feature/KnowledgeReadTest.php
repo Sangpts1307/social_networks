@@ -31,6 +31,56 @@ class KnowledgeReadTest extends TestCase
         $this->getJson('/api/v1/knowledge/topics')->assertUnauthorized();
     }
 
+    public function test_internal_event_publisher_requires_service_key(): void
+    {
+        $this->postJson('/api/v1/internal/knowledge/events/publish')->assertUnauthorized();
+        $this->mock(\App\Services\OutboxPublisher::class, function ($mock): void {
+            $mock->shouldReceive('publish')->once()->with(100)->andReturn(3);
+        });
+        $this->postJson('/api/v1/internal/knowledge/events/publish', [],
+            ['X-Learning-Gateway-Key' => self::GATEWAY_KEY])->assertOk()->assertJsonPath('data.published', 3);
+    }
+
+    public function test_internal_ingestion_returns_only_published_clean_version_and_tracks_archive(): void
+    {
+        [, $id] = $this->seedKnowledge(self::ORGANIZATION_A, 'Nhân sự', 'Quy trình thử việc');
+        $version = (string) Str::uuid();
+        $bytes = 'Nhân viên hoàn thành hồ sơ thử việc.';
+        config()->set('documents.disk', 'local');
+        Storage::fake('local');
+        Storage::disk('local')->put('knowledge/test.txt', $bytes);
+        DB::table('document_versions')->insert(['id' => $version, 'document_id' => $id, 'version_number' => 1, 'created_by_user_id' => self::USER_A]);
+        DB::table('documents')->where('id', $id)->update(['published_version_id' => $version]);
+        DB::table('document_files')->insert(['id' => (string) Str::uuid(), 'document_version_id' => $version,
+            'object_key' => 'knowledge/test.txt', 'original_filename' => 'test.txt', 'mime_type' => 'text/plain',
+            'size_bytes' => strlen($bytes), 'scan_status' => 'clean']);
+        $url = '/api/v1/internal/knowledge/sources/'.self::ORGANIZATION_A.'/'.$id;
+        $this->getJson($url)->assertUnauthorized();
+        $this->getJson($url, ['X-Learning-Gateway-Key' => self::GATEWAY_KEY])
+            ->assertOk()->assertJsonPath('data.active', true)->assertJsonPath('data.version_id', $version)
+            ->assertJsonPath('data.sha256', hash('sha256', $bytes))
+            ->assertJsonPath('data.file_base64', base64_encode($bytes));
+        $this->getJson('/api/v1/internal/knowledge/changes?after=1970-01-01%2000:00:00&after_id=00000000-0000-0000-0000-000000000000',
+            ['X-Learning-Gateway-Key' => self::GATEWAY_KEY])->assertOk()->assertJsonPath('data.0.id', $id);
+        DB::table('documents')->where('id', $id)->update(['document_status' => 'archived', 'archived_at' => now(), 'updated_at' => now()]);
+        $this->getJson($url, ['X-Learning-Gateway-Key' => self::GATEWAY_KEY])
+            ->assertOk()->assertJsonPath('data.active', false);
+    }
+
+    public function test_admin_soft_delete_removes_document_from_reads_and_ingestion(): void
+    {
+        [, $id] = $this->seedKnowledge(self::ORGANIZATION_A, 'Nhân sự', 'Tài liệu cần xóa');
+        $headers = $this->headers();
+        $context = json_decode($headers['X-Authorization-Context'], true);
+        $context['grants'][0]['permissions'][] = 'learning.documents.archive';
+        $headers['X-Authorization-Context'] = json_encode($context);
+        $headers['X-Authenticated-Permissions'] .= ' learning.documents.archive';
+        $this->postJson("/api/v1/admin/documents/{$id}/lifecycle", ['action' => 'delete'], $headers)->assertOk();
+        $this->getJson("/api/v1/knowledge-items/{$id}", $this->headers())->assertNotFound();
+        $this->getJson('/api/v1/internal/knowledge/sources/'.self::ORGANIZATION_A.'/'.$id,
+            ['X-Learning-Gateway-Key' => self::GATEWAY_KEY])->assertOk()->assertJsonPath('data.active', false);
+    }
+
     public function test_topics_and_published_documents_are_scoped_to_organization(): void
     {
         [$topicA, $publishedA] = $this->seedKnowledge(self::ORGANIZATION_A, 'Kỹ thuật A', 'Tài liệu đã publish');

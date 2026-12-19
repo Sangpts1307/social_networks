@@ -21,7 +21,7 @@ class LearningCourseAdminController extends Controller
         $actor = $this->authorization->requirePermission($request, 'learning.courses.manage');
         $courses = DB::table('courses')->leftJoin('knowledge_topics', 'knowledge_topics.id', '=', 'courses.topic_id')
             ->where('courses.organization_id', $actor['organization_id'])->whereNull('courses.deleted_at')
-            ->select(['courses.id', 'courses.topic_id', 'courses.title', 'courses.description_markdown', 'courses.status', 'courses.published_at', 'courses.created_at', 'knowledge_topics.name as topic_name'])
+            ->select(['courses.id', 'courses.topic_id', 'courses.owner_user_id', 'courses.title', 'courses.description_markdown', 'courses.status', 'courses.published_at', 'courses.created_at', 'knowledge_topics.name as topic_name'])
             ->orderByDesc('courses.updated_at')->limit(100)->get();
 
         return response()->json(['data' => $courses]);

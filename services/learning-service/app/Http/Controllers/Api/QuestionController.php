@@ -28,8 +28,11 @@ class QuestionController extends Controller
             $query->where('questions.category_id', $validated['category_id']);
         }
         if (! empty($validated['q'])) {
-            $escaped = addcslashes($validated['q'], '%_\\');
-            $query->where('questions.title', 'like', "%{$escaped}%");
+            $escaped = addcslashes(mb_strtolower($validated['q'], 'UTF-8'), '%_\\');
+            $query->where(function (Builder $builder) use ($escaped): void {
+                $builder->whereRaw('LOWER(questions.title) LIKE ?', ["%{$escaped}%"])
+                    ->orWhereRaw("LOWER(COALESCE(questions.body_plaintext, '')) LIKE ?", ["%{$escaped}%"]);
+            });
         }
         if (! empty($validated['cursor'])) {
             $cursor = $this->decodeCursor($validated['cursor']);

@@ -63,6 +63,39 @@ class SsoControllerTest extends TestCase
         $response->assertSessionHasErrors('data.email');
     }
 
+    public function test_sso_blocks_team_leader_without_admin_portal_permissions(): void
+    {
+        $gateway = Mockery::mock(IdentityGatewayClient::class);
+        $gateway->shouldReceive('session')->with('team-leader-token')->once()->andReturn([
+            'id' => 'user-3',
+            'email' => 'team_leader@gmail.com',
+            'display_name' => 'Trần Đức Thắng',
+            'must_change_password' => false,
+            'permissions' => [
+                'identity.profile.read_self',
+                'identity.profile.update_self',
+                'identity.users.read',
+                'identity.org_units.read',
+                'social.news.publish',
+                'social.announcement.publish',
+                'social.posts.pin',
+                'social.channels.manage',
+                'chat.groups.create',
+                'learning.documents.read',
+                'learning.documents.create',
+                'learning.documents.upload',
+                'learning.documents.update',
+            ],
+        ]);
+        $this->app->instance(IdentityGatewayClient::class, $gateway);
+
+        $response = $this->get('/admin/sso?token=team-leader-token');
+
+        $response->assertRedirect('/admin/login');
+        $response->assertSessionHasErrors('data.email');
+        $this->assertGuest('admin');
+    }
+
     public function test_sso_authenticates_authorized_user_and_redirects_to_admin(): void
     {
         $gateway = Mockery::mock(IdentityGatewayClient::class);

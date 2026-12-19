@@ -10,5 +10,6 @@ class DatabaseSeeder extends Seeder
     {
         $this->call(LearningDemoSeeder::class);
         $this->call(KnowledgeDocumentDemoSeeder::class);
+        $this->call(KnowledgeLearningContentSeeder::class);
     }
 }

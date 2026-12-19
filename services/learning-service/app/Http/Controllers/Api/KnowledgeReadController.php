@@ -41,8 +41,13 @@ class KnowledgeReadController extends Controller
             $query->where('documents.topic_id', $validated['topic_id']);
         }
         if (! empty($validated['q'])) {
-            $escaped = addcslashes($validated['q'], '%_\\');
-            $query->where('documents.title', 'like', "%{$escaped}%");
+            $escaped = addcslashes(mb_strtolower($validated['q'], 'UTF-8'), '%_\\');
+            $query->where(function ($builder) use ($escaped): void {
+                $builder->whereRaw('LOWER(documents.title) LIKE ?', ["%{$escaped}%"])
+                    ->orWhereRaw("LOWER(COALESCE(documents.summary, '')) LIKE ?", ["%{$escaped}%"])
+                    ->orWhereRaw('LOWER(knowledge_topics.name) LIKE ?', ["%{$escaped}%"])
+                    ->orWhereRaw("LOWER(COALESCE(knowledge_categories.name, '')) LIKE ?", ["%{$escaped}%"]);
+            });
         }
 
         return response()->json(['data' => $query->orderByDesc('documents.published_at')->get()]);
@@ -53,6 +58,10 @@ class KnowledgeReadController extends Controller
         $actor = $this->authorization->requirePermission($request, 'learning.documents.read');
         $document = $this->publishedDocuments($actor)->where('documents.id', $documentId)->first();
         abort_unless($document, 404);
+
+        $document->sha256 = DB::table('document_files')
+            ->where('document_version_id', $document->published_version_id)
+            ->where('scan_status', 'clean')->orderBy('uploaded_at')->value('sha256');
 
         return response()->json(['data' => $document]);
     }
@@ -125,8 +134,8 @@ class KnowledgeReadController extends Controller
             ->where('documents.organization_id', $actor['organization_id'])->where('documents.document_status', 'published')
             ->where('documents.confidentiality', 'internal')->whereNotNull('documents.published_at')
             ->where('documents.published_at', '<=', now())->whereNull('documents.archived_at')->whereNull('documents.deleted_at')
-            ->select(['documents.id', 'documents.topic_id', 'documents.category_id', 'documents.title',
-                'documents.summary', 'documents.published_at', 'documents.current_version_id', 'documents.published_version_id',
+            ->select(['documents.id', 'documents.topic_id', 'documents.category_id', 'documents.org_unit_id', 'documents.owner_user_id', 'documents.title',
+                'documents.summary', 'documents.published_at', 'documents.updated_at', 'documents.current_version_id', 'documents.published_version_id',
                 'knowledge_topics.name as topic_name', 'knowledge_categories.name as category_name']);
 
         return app(DocumentAccess::class)->scope($query, $actor, 'learning.documents.read', $level);

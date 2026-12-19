@@ -1,0 +1,11 @@
+{
+  "description": "Tập đánh giá thủ công cho bộ tài liệu demo Nhân sự. Nội dung mong đợi cần người phụ trách HR duyệt lại trước khi dùng làm ngưỡng phát hành.",
+  "cases": [
+    {"query": "Nhân viên mới cần làm gì trong ngày đầu và quy trình hội nhập ra sao?", "expected_doc_codes": ["KB-HR-001"], "expected_concepts": ["hội nhập nhân viên mới"], "expected_related_codes": ["KB-HR-008"]},
+    {"query": "Kết thúc thử việc thì ai xác nhận nhân viên chính thức?", "expected_doc_codes": ["KB-HR-008"], "expected_concepts": ["thử việc", "xác nhận chính thức"], "expected_relations": [{"from": "thử việc", "to": "xác nhận chính thức", "type": "PREREQUISITE"}], "expected_related_codes": ["KB-HR-001"]},
+    {"query": "Ứng viên được phê duyệt tuyển dụng theo quy trình nào?", "expected_doc_codes": ["KB-HR-005"], "expected_concepts": ["tuyển dụng", "phê duyệt ứng viên"]},
+    {"query": "Nhân viên nghỉ việc cần bàn giao trách nhiệm và tài sản thế nào?", "expected_doc_codes": ["KB-HR-013"], "expected_concepts": ["nghỉ việc", "bàn giao"]},
+    {"query": "Quy định xin nghỉ phép và ghi nhận vắng mặt ở đâu?", "expected_doc_codes": ["KB-HR-014"], "expected_concepts": ["nghỉ phép", "vắng mặt"]},
+    {"query": "Hồ sơ nhân sự phải lưu trữ và hủy theo quy trình nào?", "expected_doc_codes": ["KB-HR-017"], "expected_concepts": ["lưu trữ", "hủy hồ sơ nhân sự"]}
+  ]
+}

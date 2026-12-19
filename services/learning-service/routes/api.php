@@ -12,6 +12,9 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('v1')->group(function (): void {
     Route::put('/internal/document-files/{fileId}/scan', [\App\Http\Controllers\Api\FileScanController::class, 'update'])->whereUuid('fileId');
     Route::get('/health', fn () => response()->json(['service' => 'learning-service', 'status' => 'ok']));
+    Route::get('/internal/knowledge/changes', [\App\Http\Controllers\Api\KnowledgeIngestionController::class, 'changes']);
+    Route::post('/internal/knowledge/events/publish', [\App\Http\Controllers\Api\KnowledgeIngestionController::class, 'publishEvents']);
+    Route::get('/internal/knowledge/sources/{organizationId}/{documentId}', [\App\Http\Controllers\Api\KnowledgeIngestionController::class, 'source'])->whereUuid('organizationId')->whereUuid('documentId');
     Route::middleware('learning.gateway')->group(function (): void {
         Route::get('/knowledge/topics', [KnowledgeReadController::class, 'topics']);
         Route::put('/knowledge-items/{documentId}/votes', [KnowledgeReadController::class, 'vote'])->whereUuid('documentId');

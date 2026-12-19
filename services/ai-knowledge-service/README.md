@@ -1,26 +1,25 @@
 # AI Knowledge Service
 
-This FastAPI service includes a deterministic graph demo, permission-aware keyword search, provider-backed suggestions, and a human-reviewed concept curation workflow. It is not yet a semantic index or production hybrid search implementation.
+Learning owns documents and access rules. The AI service reads only published, clean document versions through Learning's authenticated internal endpoint. Learning publishes signed document lifecycle events through RabbitMQ; the AI worker consumes a durable queue and records processed event IDs. A 60-second reconciliation loop repairs missed events and retries unavailable providers. The worker extracts PDF/DOCX/XLSX text, creates page/offset/checksum chunks, and projects source, topic, category, owner and chunks into Neo4j. Reprocessing the same file version is idempotent. Archive, delete and version changes remove outdated source links; every search and graph response checks Learning authorization again.
 
-## Concept curation
+Gemini embeddings support semantic ranking; keyword ranking continues when embedding quota or the API is unavailable. `/api/v1/ai/status` reports `sources`, `chunks`, `embedded_chunks` and `hybrid_search_ready`. The worker retries missing vectors in batches of 20. OpenAI, Gemini and Groq can generate structured concept and relation proposals; provider order is set by `AI_PROVIDER_ORDER`. Proposals require a human reviewer. The Admin **Curation tri thức AI** page approves and syncs concepts and relations to Neo4j. Approved concepts are canonical per organization so related documents can be found through a shared concept. The Admin graph page and Learning web screen read the actual graph and search APIs.
 
-Run `python3.13 -m alembic upgrade head` against the configured AI MySQL database before using the curation API. Through Gateway, propose a concept with `POST /api/v1/ai/curation/concepts` using `source_type` (`question` or `document`), `source_id`, `name`, and `description`. `GET /api/v1/ai/curation/concepts?source_type=...&source_id=...` returns approved concepts for a source the caller can still read. Reviewers with `ai.curation.review` can list `/api/v1/ai/curation/pending`, then POST `{"decision":"approve"}` or `{"decision":"reject"}` to `/api/v1/ai/curation/concepts/{id}/review`. POST `/api/v1/ai/curation/concepts/{id}/sync` writes an approved concept to Neo4j; it is safe to retry after a Neo4j failure.
+## Setup
 
-Learning is queried before creating, reviewing, listing, or syncing a concept. The stored source hash prevents publishing a proposal against changed source content. Sync is explicit so a failed Neo4j write does not silently look complete. Existing approved graph nodes must be reconciled when their Learning source is withdrawn; until that workflow is built, do not expose Neo4j directly to clients. All public reads stay behind Gateway and Learning authorization.
+1. Configure `.env` using `.env.example`. `LEARNING_GATEWAY_KEY` must match Learning's gateway key. Configure the Learning service URL, MySQL, Neo4j and at least one generation provider. Gemini is required for vector search.
+2. Configure the same `LEARNING_EVENT_SIGNING_KEY` in Learning and AI, and set `RABBITMQ_*` in both services. Install `requirements.txt` and run `python -m alembic upgrade head` in this directory.
+3. Start RabbitMQ, Learning and AI services. `uvicorn app.main:app --host 0.0.0.0 --port 8090` starts the event consumer and reconciliation worker with the API. Run one API worker process; source ingestion is serialized with a MySQL advisory lock.
+4. For graph data created before stable file-version hashes were introduced, run `PYTHONPATH=. python scripts/repair_curated_graph_hashes.py` once. It verifies the current Learning version and checksum before updating approved provenance and removes graph edges that lack an approved proposal.
+5. Check `/api/v1/ai/status` through Gateway and wait for `embedded_chunks` to catch up to `chunks`. Keyword search is available throughout backfill.
+6. To accelerate vector backfill, run `PYTHONPATH=. python scripts/backfill_embeddings.py`. Gemini quota errors are retried; the regular worker also fills missing vectors. Run `PYTHONPATH=. python evaluation/evaluate.py` to score Vietnamese HR search cases. Gold cases are in `evaluation/vi_hr_queries.json` and should be reviewed when demo content changes.
 
-## What is included
+## API paths through Gateway
 
-- `GET /api/v1/health` and `GET /api/v1/graph/demo`.
-- SQLAlchemy model and Alembic migration for `demo_graph_seed_runs`, which records only demo seed metadata in `ai_knowledge_db`.
-- Idempotent Neo4j seed at `scripts/seed_neo4j.cypher`, linked to the seeded Identity UUIDs.
-- A Python 3.12 Dockerfile and pinned runtime requirements.
+- `GET /api/v1/ai/search?q=...`: keyword, semantic and graph search with authorized document citations.
+- `GET /api/v1/ai/curation/sources/{type}/{id}/graph` and `/related`: source graph and related authorized sources.
+- `GET /api/v1/ai/curation/pending` and `/relations/pending`: reviewer queues.
+- `POST /api/v1/ai/curation/concepts/{id}/review` and `/sync`; equivalent relation paths: review and publish approved nodes/edges.
 
-## Local setup
+- `GET /api/v1/ai/curation/concepts/approved?q=...` and `POST /api/v1/ai/curation/concepts/{id}/merge`: find and merge duplicate approved concepts within one organization, preserving aliases for later sync.
 
-Copy `.env.example` to `.env`, then run Alembic after MySQL is available:
-
-`alembic upgrade head`
-
-Apply the Cypher file in Neo4j Browser or `cypher-shell`. Run the API with:
-
-`uvicorn app.main:app --reload --port 8090`
+Question/answer creation remains in Learning. Q&A indexing into the AI graph and scanned PDF OCR are not in this ingestion worker. Free tier embedding limits can delay vector coverage; the status endpoint shows the backlog.

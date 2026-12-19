@@ -57,11 +57,29 @@ def learning_get(path: str, identity: dict, request: Request) -> dict:
 @router.get('/status')
 def status():
     settings = get_settings()
-    return {"data": {"provider": "openai", "model": settings.ai_model, "configured": bool(settings.openai_api_key or getattr(settings, 'gemini_api_key', '') or getattr(settings, 'groq_api_key', '')),
+    order = [name.strip() for name in settings.ai_provider_order.split(',')]
+    coverage = {"sources": 0, "chunks": 0, "embedded_chunks": 0}
+    try:
+        with GraphDatabase.driver(settings.neo4j_uri, auth=(settings.neo4j_username, settings.neo4j_password)) as driver:
+            rows, _, _ = driver.execute_query("""
+                MATCH (s:KnowledgeSource)
+                OPTIONAL MATCH (s)-[:HAS_CHUNK]->(c:KnowledgeChunk)
+                RETURN count(DISTINCT s) AS sources, count(c) AS chunks,
+                       count(c.embedding) AS embedded_chunks
+            """)
+            if rows:
+                coverage = dict(rows[0])
+    except Exception:
+        pass
+    return {"data": {"provider": next((name for name in order if getattr(settings, name + '_api_key', '')), None),
+                     "provider_order": order, "model": settings.ai_model,
+                     "configured": bool(settings.openai_api_key or getattr(settings, 'gemini_api_key', '') or getattr(settings, 'groq_api_key', '')),
                      "fallback_provider": "gemini", "fallback_configured": bool(getattr(settings, 'gemini_api_key', '')),
                      "third_provider": "groq", "third_configured": bool(getattr(settings, 'groq_api_key', '')),
                      "external_processing_enabled": settings.ai_external_processing_enabled,
-                     "capabilities": ["summary", "concepts", "keyword_search", "concept_curation", "neo4j_sync"], "hybrid_search_ready": False}}
+                     "capabilities": ["summary", "concepts", "relation_proposals", "file_extraction", "hybrid_search", "concept_curation", "neo4j_sync", "graph_explorer"],
+                     "index": coverage,
+                     "hybrid_search_ready": bool(settings.gemini_api_key and coverage["chunks"] and coverage["embedded_chunks"] == coverage["chunks"])}}
 
 
 class SuggestionInput(BaseModel):
@@ -90,6 +108,9 @@ def search(request: Request, q: str, identity: dict = Depends(actor)):
     query = urlencode({'q': q})
     questions = learning_get('/questions?' + query, identity, request)
     documents = learning_get('/knowledge-items?' + query, identity, request)
+    from app.services.hybrid import retrieve, analyze_query
+    analysis = analyze_query(q)
+    ranked, search_mode = retrieve(q, identity, request, analysis)
     graph_sources = []
     settings = get_settings()
     try:
@@ -98,10 +119,11 @@ def search(request: Request, q: str, identity: dict = Depends(actor)):
                 MATCH (s:KnowledgeSource {organization_id: $org})-[:HAS_CONCEPT]->
                       (c:CuratedConcept {organization_id: $org})
                 WHERE toLower(c.name) CONTAINS toLower($query)
+                   OR any(term IN $terms WHERE toLower(c.name) CONTAINS toLower(term))
                 RETURN DISTINCT s.source_type AS source_type, s.source_id AS source_id,
                                 s.source_hash AS source_hash, c.name AS concept
                 LIMIT 50
-            """, org=identity['organization'], query=q.strip())
+            """, org=identity['organization'], query=q.strip(), terms=analysis['concepts'])
         from app.api.routes.curation import source_snapshot
         for row in rows:
             if row['source_type'] not in ('document', 'question'):
@@ -119,5 +141,5 @@ def search(request: Request, q: str, identity: dict = Depends(actor)):
     except Exception:
         graph_sources = []
     return {"data": {"questions": questions['data'], "documents": documents['data'],
-                     "graph_sources": graph_sources},
-            "meta": {"mode": "keyword_graph", "question_next_cursor": questions.get('meta', {}).get('next_cursor'), "hybrid_search_ready": False}}
+                     "graph_sources": graph_sources, "ranked_sources": ranked, "query_analysis": analysis},
+            "meta": {"mode": search_mode, "question_next_cursor": questions.get('meta', {}).get('next_cursor'), "hybrid_search_ready": search_mode == "hybrid"}}

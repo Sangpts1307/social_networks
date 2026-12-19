@@ -23,7 +23,7 @@ class LearningQuestionModerationController extends Controller
         $query = DB::table('questions')->leftJoin('knowledge_topics', 'knowledge_topics.id', '=', 'questions.topic_id')
             ->leftJoin('knowledge_categories', 'knowledge_categories.id', '=', 'questions.category_id')
             ->where('questions.organization_id', $actor['organization_id'])->whereNull('questions.deleted_at')
-            ->select(['questions.id', 'questions.title', 'questions.body_plaintext', 'questions.question_status', 'questions.answer_count', 'questions.author_user_id', 'questions.created_at', 'questions.closed_at', 'knowledge_topics.name as topic_name', 'knowledge_categories.name as category_name']);
+            ->select(['questions.id', 'questions.title', 'questions.body_plaintext', 'questions.question_status', 'questions.answer_count', 'questions.author_user_id', 'questions.topic_id', 'questions.created_at', 'questions.closed_at', 'knowledge_topics.name as topic_name', 'knowledge_categories.name as category_name']);
         if (! empty($filters['status'])) {
             $query->where('questions.question_status', $filters['status']);
         }
@@ -31,7 +31,13 @@ class LearningQuestionModerationController extends Controller
             $query->where('questions.title', 'like', '%'.addcslashes($filters['q'], '%_\\').'%');
         }
 
-        return response()->json(['data' => $query->orderByDesc('questions.created_at')->limit(100)->get()]);
+        $questions = $query->orderByDesc('questions.created_at')->limit(100)->get();
+        $answers = DB::table('answers')->whereIn('question_id', $questions->pluck('id'))->whereNull('deleted_at')
+            ->select(['id', 'question_id', 'author_user_id', 'body_plaintext', 'answer_status', 'created_at'])->get()->groupBy('question_id');
+        return response()->json(['data' => $questions->map(function ($question) use ($answers) {
+            $question->answers = $answers->get($question->id, collect())->values();
+            return $question;
+        })]);
     }
 
     public function moderateQuestion(Request $request, string $questionId)

@@ -23,6 +23,14 @@ class Settings(BaseSettings):
     ai_timeout_seconds: int = 30
     ai_max_input_chars: int = 20000
     ai_max_output_tokens: int = 2048
+    learning_event_signing_key: str = ""
+    rabbitmq_host: str = "127.0.0.1"
+    rabbitmq_port: int = 5672
+    rabbitmq_user: str = ""
+    rabbitmq_password: str = ""
+    rabbitmq_vhost: str = "/"
+    rabbitmq_exchange: str = "platform.events"
+    rabbitmq_knowledge_queue: str = "ai.knowledge.documents"
 
     app_env: str = "local"
     ai_knowledge_port: int = 8090

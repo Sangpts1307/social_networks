@@ -24,7 +24,10 @@ class LearningDocumentAdminController extends Controller
     {
         $actor = $this->authorization->requirePermission($request, 'learning.documents.read');
 
-        return response()->json(['data' => app(DocumentAccess::class)->scope($this->documentsQuery($actor['organization_id']), $actor, 'learning.documents.read')->orderByDesc('documents.updated_at')->limit(100)->get()]);
+        $page = $request->validate(['page' => 'nullable|integer|min:1|max:10000'])['page'] ?? 1;
+        $rows = app(DocumentAccess::class)->scope($this->documentsQuery($actor['organization_id']), $actor, 'learning.documents.read')
+            ->orderByDesc('documents.updated_at')->orderBy('documents.id')->offset(($page - 1) * 100)->limit(101)->get();
+        return response()->json(['data' => $rows->take(100)->values(), 'meta' => ['next_page' => $rows->count() > 100 ? $page + 1 : null]]);
     }
 
     public function documentFileUrl(Request $request, string $documentId)
@@ -79,7 +82,7 @@ class LearningDocumentAdminController extends Controller
 
     public function transitionDocument(Request $request, string $documentId)
     {
-        $data = $request->validate(['action' => ['required', 'in:publish,archive,restore'], 'note' => ['nullable', 'string', 'max:2000']]);
+        $data = $request->validate(['action' => ['required', 'in:publish,archive,restore,delete'], 'note' => ['nullable', 'string', 'max:2000']]);
         $actor = $this->authorization->requirePermission($request, $data['action'] === 'publish' ? 'learning.documents.publish' : 'learning.documents.archive');
         $document = $this->document($actor['organization_id'], $documentId);
         abort_unless($document, 404);
@@ -93,6 +96,8 @@ class LearningDocumentAdminController extends Controller
                 abort_unless(DB::table('document_files')->where('document_version_id', $document->current_version_id)->where('scan_status', 'clean')->exists(), 422, 'The current version needs a clean uploaded file before publishing.');
                 DB::table('documents')->where('id', $documentId)->update(['document_status' => 'published', 'published_version_id' => $document->current_version_id, 'published_at' => $now, 'archived_at' => null, 'updated_at' => $now]);
                 DB::table('document_reviews')->insert(['id' => (string) Str::uuid(), 'document_version_id' => $document->current_version_id, 'reviewer_user_id' => $actor['user_id'], 'review_action' => 'publish', 'note' => $data['note'] ?? null, 'reviewed_at' => $now]);
+            } elseif ($data['action'] === 'delete') {
+                DB::table('documents')->where('id', $documentId)->update(['document_status' => 'archived', 'archived_at' => $now, 'deleted_at' => $now, 'updated_at' => $now]);
             } elseif ($data['action'] === 'archive') {
                 DB::table('documents')->where('id', $documentId)->update(['document_status' => 'archived', 'archived_at' => $now, 'updated_at' => $now]);
             } else {
@@ -250,6 +255,7 @@ class LearningDocumentAdminController extends Controller
                     'ends_at' => ! empty($rule['ends_at']) ? Carbon::parse($rule['ends_at'])->utc()->toDateTimeString() : null, 'created_at' => $now, 'updated_at' => $now,
                 ]);
             }
+            DB::table('documents')->where('id', $documentId)->update(['updated_at' => $now]);
             $this->outbox->record('learning.document', $documentId, 'learning.document.access_rules_updated.v1', $actor, ['rule_count' => count($data['rules'])]);
         });
 
@@ -281,7 +287,7 @@ class LearningDocumentAdminController extends Controller
             ->where('documents.organization_id', $organizationId)
             ->whereNull('documents.deleted_at')
             ->select([
-                'documents.org_unit_id', 'documents.id', 'documents.topic_id', 'documents.category_id', 'documents.title', 'documents.summary',
+                'documents.org_unit_id', 'documents.owner_user_id', 'documents.id', 'documents.topic_id', 'documents.category_id', 'documents.title', 'documents.summary',
                 'documents.document_status', 'documents.current_version_id', 'documents.published_version_id',
                 'documents.published_at', 'documents.archived_at', 'documents.created_at', 'documents.updated_at',
                 'knowledge_topics.name as topic_name', 'knowledge_categories.name as category_name',

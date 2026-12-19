@@ -21,6 +21,8 @@ export interface KnowledgeItem {
   id: string
   topic_id: string
   category_id: string | null
+  org_unit_id?: string | null
+  owner_user_id?: string | null
   title: string
   summary: string | null
   published_at: string
@@ -104,6 +106,9 @@ export const learningApi = {
   items(token: string, topicId?: string) {
     const query = topicId ? `?topic_id=${encodeURIComponent(topicId)}` : ''
     return get<{ data: KnowledgeItem[] }>(`/knowledge-items${query}`, token)
+  },
+  item(token: string, documentId: string) {
+    return get<{ data: KnowledgeItem }>(`/knowledge-items/${encodeURIComponent(documentId)}`, token)
   },
   courses(token: string) {
     return get<{ data: LearningCourse[] }>('/courses', token)

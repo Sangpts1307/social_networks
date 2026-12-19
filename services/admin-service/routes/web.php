@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\KnowledgeDocumentUploadController;
+use App\Http\Controllers\KnowledgeDocumentPreviewController;
 use App\Http\Controllers\SsoController;
 use Illuminate\Support\Facades\Route;
 
@@ -24,20 +25,12 @@ Route::get('/admin/knowledge-graph-demo', function () {
 Route::get('/admin/knowledge-graph-demo/data', function () {
     abort_unless(auth('admin')->check(), 401);
     abort_unless(auth('admin')->user()?->can('learning.documents.read'), 403);
-    $path = resource_path('data/knowledge_graph_demo.json');
-    abort_unless(is_file($path), 404);
-    $graph = json_decode(file_get_contents($path), true, flags: JSON_THROW_ON_ERROR);
-    $documents = app(\App\Services\LearningGatewayClient::class)->get('documents', (string) session('admin.identity_token'))['data'] ?? [];
-    $managed = [];
-    foreach ($documents as $document) {
-        if (preg_match('/^(KB-[A-Z]+-\d+) · /u', $document['title'] ?? '', $match)) $managed[$match[1]] = $document['id'];
-    }
-    foreach ($graph['nodes'] as &$node) {
-        if (($node['type'] ?? '') === 'document' && isset($managed[$node['code'] ?? ''])) $node['managed_document_id'] = $managed[$node['code']];
-    }
-    unset($node);
+    $graph = app(\App\Services\KnowledgeGraphData::class)->build((string) session('admin.identity_token'));
     return response()->json($graph)->header('Cache-Control', 'no-store, max-age=0');
 })->name('admin.knowledge-graph-demo.data');
+
+Route::get('/admin/knowledge-documents/{documentId}/preview', KnowledgeDocumentPreviewController::class)
+    ->middleware('auth:admin')->name('admin.knowledge-documents.preview');
 
 Route::get('/admin/knowledge-documents/{documentId}/file', function (string $documentId) {
     abort_unless(auth('admin')->user()?->can('learning.documents.read'), 403);

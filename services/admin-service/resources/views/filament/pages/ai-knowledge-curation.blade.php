@@ -1,51 +1,47 @@
 <x-filament-panels::page>
-    <x-filament::section class="admin-table-card">
-        <div x-on:keydown.escape.window="showFilters = false; showColumns = false" x-init="new MutationObserver(() => columns.forEach((visible, index) => $refs.table.querySelectorAll('tr').forEach(row => { if (row.children[index]) row.children[index].style.display = visible ? '' : 'none' }))).observe($refs.table, { childList: true, subtree: true })" x-data='{showFilters: false, showColumns: false, columns: [true, true, true, true, true, true], labels: ["Đề xuất", "Nguồn", "Loại", "Confidence", "Trạng thái", "Thao tác"]}'>
-            <div class="admin-table-toolbar flex flex-wrap items-center justify-end gap-2 border-b border-gray-200 dark:border-white/10">
-                <x-filament::input.wrapper class="w-full sm:max-w-xs" prefix-icon="heroicon-o-magnifying-glass"><x-filament::input wire:model.live.debounce.300ms="search" placeholder="Nguồn, concept hoặc mã đề xuất" aria-label="Tìm kiếm" /></x-filament::input.wrapper>
-                <div class="relative" x-on:click.outside="showFilters = false"><x-filament::icon-button icon="heroicon-o-funnel" color="gray" x-bind:class="showFilters ? 'admin-tool-active' : ''" x-on:click="showFilters = !showFilters; showColumns = false" tooltip="Bộ lọc" aria-label="Bộ lọc" />
-                    <div x-cloak x-show="showFilters" class="absolute right-0 z-20 mt-2 w-72 space-y-4 rounded-xl border border-gray-200 bg-white p-4 shadow-xl dark:border-white/10 dark:bg-gray-900">
-                        <div class="flex items-center justify-between"><strong>Bộ lọc</strong><button type="button" wire:click="resetFilters" class="text-sm text-danger-600">Đặt lại</button></div>
-                        <label class="grid gap-2 text-sm">Trạng thái
-                <select wire:model.live="status">
-                    <option value="all">Tất cả</option>
-                    <option value="pending">Chờ duyệt</option>
-                    <option value="approved">Đã duyệt</option>
-                    <option value="rejected">Đã từ chối</option>
-                </select></label><label class="grid gap-2 text-sm">Loại đề xuất
-                <select wire:model.live="scope">
-                    <option value="all">Tất cả loại</option>
-                    <option value="concept">Concept</option>
-                    <option value="relation">Relation</option>
-                    <option value="source">Nguồn tri thức</option>
-                </select></label>
-                    </div>
-                </div>
-                <div class="relative" x-on:click.outside="showColumns = false"><x-filament::icon-button icon="heroicon-o-view-columns" color="gray" x-bind:class="showColumns ? 'admin-tool-active' : ''" x-on:click="showColumns = !showColumns; showFilters = false" tooltip="Chọn cột" aria-label="Chọn cột" />
-                    <div x-cloak x-show="showColumns" class="absolute right-0 z-20 mt-2 w-56 rounded-xl border border-gray-200 bg-white p-4 shadow-xl dark:border-white/10 dark:bg-gray-900">
-                        <div class="mb-3 flex items-center justify-between"><strong>Cột</strong><button type="button" x-on:click="columns = columns.map(() => true)" class="text-sm text-danger-600">Đặt lại</button></div>
-                        <template x-for="(label, index) in labels" :key="index"><label class="flex items-center gap-2 py-2 text-sm"><input type="checkbox" x-model="columns[index]" :disabled="index === 0" class="rounded border-gray-300"><span x-text="label"></span></label></template>
-                    </div>
-                </div>
-                <x-filament::icon-button icon="heroicon-o-arrow-path" color="gray" wire:click="resetFilters" tooltip="Làm mới" aria-label="Làm mới danh sách" />
-            </div>
-        <div class="overflow-x-auto" x-effect="columns.forEach((visible, index) => $refs.table.querySelectorAll('tr').forEach(row => { if (row.children[index]) row.children[index].style.display = visible ? '' : 'none' }))">
-            <table x-ref="table" class="w-full min-w-[54rem] divide-y divide-gray-200 text-left text-sm dark:divide-white/10">
-                <thead class="bg-gray-50 text-xs font-semibold uppercase tracking-wide text-gray-600 dark:bg-white/5 dark:text-gray-300">
-                    <tr>
-                        <th class="px-4 py-3">Đề xuất</th>
-                        <th class="px-4 py-3">Nguồn</th>
-                        <th class="px-4 py-3">Loại</th>
-                        <th class="px-4 py-3">Confidence</th>
-                        <th class="px-4 py-3">Trạng thái</th>
-                        <th class="px-4 py-3 text-right">Thao tác</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr><td colspan="6" class="px-4 py-12 text-center text-gray-500">Chưa có proposal. Màn này chờ Curation API và event provenance.</td></tr>
-                </tbody>
-            </table>
+    <x-filament::section heading="Gộp concept trùng nghĩa" description="Tìm hai concept đã duyệt. Nguồn sẽ trở thành tên khác của đích; các liên kết trong graph được chuyển sang đích.">
+        <div class="flex flex-wrap gap-2">
+            <x-filament::input wire:model="conceptSearch" placeholder="Tìm tên concept" />
+            <x-filament::button color="gray" wire:click="searchApproved">Tìm</x-filament::button>
         </div>
+        <div class="mt-3 max-h-64 space-y-2 overflow-y-auto">
+            @foreach ($approved as $item)
+                <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-200 p-2 text-sm dark:border-white/10">
+                    <span>{{ $item['name'] }} <small class="text-gray-500">{{ $item['source_id'] }}</small></span>
+                    <div class="flex gap-2">
+                        <x-filament::button size="xs" color="gray" wire:click="$set('mergeSourceId', '{{ $item['id'] }}')">Chọn nguồn</x-filament::button>
+                        <x-filament::button size="xs" color="gray" wire:click="$set('mergeTargetId', '{{ $item['id'] }}')">Chọn đích</x-filament::button>
+                    </div>
+                </div>
+            @endforeach
+        </div>
+        <p class="mt-3 text-xs text-gray-500">Nguồn: {{ $mergeSourceId ?: 'chưa chọn' }} · Đích: {{ $mergeTargetId ?: 'chưa chọn' }}</p>
+        <div class="mt-2"><x-filament::button wire:confirm="Gộp hai concept này trong toàn tổ chức?" wire:click="mergeConcepts">Gộp concept</x-filament::button></div>
+    </x-filament::section>
+    <x-filament::section heading="Concept chờ duyệt" description="Mỗi concept cần chứng cứ từ đúng nguồn và phiên bản.">
+        <div class="mb-3"><x-filament::button color="gray" wire:click="refreshQueue">Làm mới</x-filament::button></div>
+        <div class="space-y-3">
+            @forelse ($concepts as $item)
+                <div class="rounded-xl border border-gray-200 p-4 dark:border-white/10">
+                    <p class="font-semibold">{{ $item['name'] }}</p>
+                    <p class="text-sm">{{ $item['description'] }}</p>
+                    <p class="text-sm text-gray-500">Chứng cứ: {{ $item['evidence'] ?? 'Chưa có' }}</p>
+                    <p class="text-xs text-gray-500">{{ $item['source_type'] }} · {{ $item['source_id'] }} · hash {{ substr($item['source_hash'], 0, 12) }}</p>
+                    <div class="mt-3 flex gap-2"><x-filament::button wire:click="decide('concepts', '{{ $item['id'] }}', 'approve')">Duyệt</x-filament::button><x-filament::button color="gray" wire:click="decide('concepts', '{{ $item['id'] }}', 'reject')">Từ chối</x-filament::button></div>
+                </div>
+            @empty <p class="text-sm text-gray-500">Không có concept chờ duyệt.</p> @endforelse
+        </div>
+    </x-filament::section>
+    <x-filament::section heading="Quan hệ chờ duyệt" description="Duyệt hai concept đầu cuối trước khi duyệt quan hệ.">
+        <div class="space-y-3">
+            @forelse ($relations as $item)
+                <div class="rounded-xl border border-gray-200 p-4 dark:border-white/10">
+                    <p class="font-semibold">{{ $item['from'] }} → {{ $item['to'] }} <span class="text-sm text-gray-500">{{ $item['type'] }}</span></p>
+                    <p class="text-sm">Chứng cứ: {{ $item['evidence'] }}</p>
+                    <p class="text-xs text-gray-500">{{ $item['source_type'] }} · {{ $item['source_id'] }}</p>
+                    <div class="mt-3 flex gap-2"><x-filament::button wire:click="decide('relations', '{{ $item['id'] }}', 'approve')">Duyệt</x-filament::button><x-filament::button color="gray" wire:click="decide('relations', '{{ $item['id'] }}', 'reject')">Từ chối</x-filament::button></div>
+                </div>
+            @empty <p class="text-sm text-gray-500">Không có quan hệ chờ duyệt.</p> @endforelse
         </div>
     </x-filament::section>
 </x-filament-panels::page>

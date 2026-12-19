@@ -286,7 +286,7 @@ function onSquareTabChange(tab: string) {
       :token="token"
       :initial-tab="activeSquareTab"
       :user="activeUser"
-      @back="goBack"
+      @back="openApplication('welcome')"
       @logout="logout()"
       @change-tab="onSquareTabChange"
     />

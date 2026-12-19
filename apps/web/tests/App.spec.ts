@@ -94,16 +94,43 @@ describe('App authentication flow', () => {
 
   it('shows administration only to an account with its permission', async () => {
     sessionStorage.setItem('Openhello.vn.auth.token', 'admin-token')
-    mockedAuthApi.inspect.mockResolvedValue({ user: { ...user, permissions: ['identity.users.read'] } })
+    mockedAuthApi.inspect.mockResolvedValue({ user: { ...user, permissions: ['identity.users.update'] } })
     const wrapper = mount(App)
     await flushPromises()
     expect(wrapper.text()).toContain('Phân hệ Quản trị')
   })
 
+  it('hides administration for team_leader with only read/contributor permissions', async () => {
+    sessionStorage.setItem('Openhello.vn.auth.token', 'team-leader-token')
+    mockedAuthApi.inspect.mockResolvedValue({
+      user: {
+        ...user,
+        permissions: [
+          'identity.profile.read_self',
+          'identity.profile.update_self',
+          'identity.users.read',
+          'identity.org_units.read',
+          'social.news.publish',
+          'social.announcement.publish',
+          'social.posts.pin',
+          'social.channels.manage',
+          'chat.groups.create',
+          'learning.documents.read',
+          'learning.documents.create',
+          'learning.documents.upload',
+          'learning.documents.update',
+        ],
+      },
+    })
+    const wrapper = mount(App)
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('Phân hệ Quản trị')
+  })
+
   it('opens administration portal in a new tab when clicking Phân hệ Quản trị', async () => {
     const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
     sessionStorage.setItem('Openhello.vn.auth.token', 'admin-token')
-    mockedAuthApi.inspect.mockResolvedValue({ user: { ...user, permissions: ['identity.users.read'] } })
+    mockedAuthApi.inspect.mockResolvedValue({ user: { ...user, permissions: ['identity.users.update'] } })
     const wrapper = mount(App)
     await flushPromises()
 

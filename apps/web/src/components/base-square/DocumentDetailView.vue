@@ -4,8 +4,8 @@ import type { KnowledgeItem } from '../../api/learning'
 import { learningApi } from '../../api/learning'
 import { ApiError } from '../../api/auth'
 
-const props = defineProps<{ item: KnowledgeItem; token: string }>()
-const emit = defineEmits<{ (event: 'back'): void; (event: 'refresh'): void; (event: 'ask'): void }>()
+const props = defineProps<{ item: KnowledgeItem; token: string; related?: { source_type: 'document' | 'question'; source_id: string; title: string; shared_concepts: string[] }[] }>()
+const emit = defineEmits<{ (event: 'back'): void; (event: 'refresh'): void; (event: 'ask'): void; (event: 'open-related', type: 'document' | 'question', id: string): void }>()
 const downloading = ref(false)
 const downloadError = ref('')
 
@@ -42,6 +42,14 @@ async function download(): Promise<void> {
         <span>Quay lại thư viện tài liệu</span>
       </button>
 
+      <div v-if="related?.length" class="mb-4 rounded-lg border border-indigo-200 bg-white p-4">
+        <h2 class="mb-2 text-sm font-bold text-slate-900">Tài liệu và câu hỏi liên quan</h2>
+        <button v-for="item in related" :key="item.source_id" type="button"
+          class="mr-2 mb-2 rounded-md border border-indigo-200 px-3 py-2 text-xs text-indigo-700"
+          @click="emit('open-related', item.source_type, item.source_id)">
+          {{ item.title }} · {{ item.shared_concepts.join(', ') }}
+        </button>
+      </div>
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
         
         <!-- LEFT & CENTER: DOCUMENT HEADER & PDF PREVIEW (CHUẨN 08b-learning-detail.html) -->
@@ -86,8 +94,8 @@ async function download(): Promise<void> {
           <!-- File Metadata Strip -->
           <div class="flex items-center justify-between px-2 text-xs text-slate-600">
             <div class="flex items-center gap-3">
-              <span class="font-bold text-slate-800">Tài liệu đã lập chỉ mục AI</span>
-              <span class="text-slate-400">Provenance đã xác thực • Sẵn sàng cho Knowledge Graph</span>
+              <span class="font-bold text-slate-800">Tài liệu tri thức</span>
+              <span class="text-slate-400">Nguồn đã công bố, quyền truy cập được kiểm tra khi mở</span>
             </div>
             <div class="flex items-center gap-3 font-semibold text-blue-600">
               <button

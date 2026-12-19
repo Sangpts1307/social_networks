@@ -1,5 +1,6 @@
 import asyncio
 import json
+from http.client import RemoteDisconnected
 import unittest
 from urllib.parse import urlsplit
 from types import SimpleNamespace
@@ -72,6 +73,14 @@ class AssistantTests(unittest.TestCase):
             openai.assert_called_once()
             gemini.assert_called_once()
             groq.assert_called_once()
+
+    def test_provider_falls_back_after_connection_is_closed(self):
+        settings = SimpleNamespace(openai_api_key='', gemini_api_key='gemini', groq_api_key='groq',
+                                   ai_provider_order='gemini,groq', ai_max_input_chars=100)
+        with patch('app.services.provider.get_settings', return_value=settings), \
+             patch('app.services.provider._gemini', side_effect=RemoteDisconnected('closed')), \
+             patch('app.services.provider._groq', return_value='Kết quả Groq'):
+            self.assertEqual(generate_suggestion('nguồn', 'summary'), 'Kết quả Groq')
 
     def test_provider_stops_at_gemini_when_it_succeeds(self):
         settings = SimpleNamespace(openai_api_key='openai', gemini_api_key='gemini', groq_api_key='groq',

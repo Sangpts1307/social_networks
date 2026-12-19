@@ -31,6 +31,7 @@ class CurationTests(unittest.TestCase):
                 raise HTTPException(403)
             return 'current'
         with patch('app.api.routes.curation.source_snapshot', side_effect=snapshot), \
+             patch('app.api.routes.curation.learning_get', return_value={'data': {'title': 'Tài liệu thử việc'}}), \
              patch('app.api.routes.curation.get_settings', return_value=SimpleNamespace(neo4j_uri='bolt://test', neo4j_username='u', neo4j_password='p')), \
              patch('app.api.routes.curation.GraphDatabase.driver') as driver:
             driver.return_value.__enter__.return_value.execute_query.return_value = (rows, None, None)
@@ -83,6 +84,61 @@ class CurationTests(unittest.TestCase):
                 self.assertEqual(status, 200)
                 self.assertTrue(result['data']['graph_synced'])
                 self.assertEqual(driver.return_value.__enter__.return_value.execute_query.call_count, 1)
+
+    def test_relation_requires_approved_concepts_and_syncs_provenance(self):
+        source_id = '70000000-0000-4000-8000-000000000001'
+        with patch('app.api.routes.curation.learning_get', return_value=self.source):
+            ids = []
+            for name in ('Thử việc', 'Hợp đồng'):
+                status, result = self.call('/api/v1/ai/curation/concepts', 'POST',
+                    {'source_type': 'document', 'source_id': source_id, 'name': name, 'description': name + ' trong quy trình', 'evidence': name})
+                self.assertEqual(status, 201)
+                ids.append(result['data']['id'])
+            status, result = self.call('/api/v1/ai/curation/relations', 'POST',
+                {'source_type': 'document', 'source_id': source_id, 'from_name': 'Thử việc', 'to_name': 'Hợp đồng',
+                 'relation_type': 'PREREQUISITE', 'evidence': 'trước khi ký hợp đồng'})
+            self.assertEqual(status, 201)
+            relation_id = result['data']['id']
+            self.assertEqual(self.call('/api/v1/ai/curation/relations/' + relation_id + '/review', 'POST',
+                {'decision': 'approve'}, True)[0], 409)
+            for concept_id in ids:
+                self.assertEqual(self.call('/api/v1/ai/curation/concepts/' + concept_id + '/review', 'POST',
+                    {'decision': 'approve'}, True)[0], 200)
+            self.assertEqual(self.call('/api/v1/ai/curation/relations/' + relation_id + '/review', 'POST',
+                {'decision': 'approve'}, True)[0], 200)
+            with patch('app.api.routes.curation.GraphDatabase.driver') as driver:
+                for concept_id in ids:
+                    self.assertEqual(self.call('/api/v1/ai/curation/concepts/' + concept_id + '/sync', 'POST', {}, True)[0], 200)
+                status, result = self.call('/api/v1/ai/curation/relations/' + relation_id + '/sync', 'POST', {}, True)
+                self.assertEqual(status, 200)
+                self.assertTrue(result['data']['graph_synced'])
+                self.assertEqual(driver.return_value.__enter__.return_value.execute_query.call_count, 3)
+            status, graph = self.call('/api/v1/ai/curation/graph/approved')
+            self.assertEqual(status, 200)
+            self.assertEqual(len(graph['data']['concepts']), 2)
+            self.assertEqual(len(graph['data']['relations']), 1)
+
+
+    def test_approved_concepts_can_be_merged_into_canonical_target(self):
+        source_id = '70000000-0000-4000-8000-000000000001'
+        with patch('app.api.routes.curation.learning_get', return_value=self.source):
+            ids = []
+            for name in ('Nhận việc', 'Hội nhập'):
+                status, result = self.call('/api/v1/ai/curation/concepts', 'POST',
+                    {'source_type': 'document', 'source_id': source_id, 'name': name, 'description': name + ' nhân sự'})
+                self.assertEqual(status, 201)
+                ids.append(result['data']['id'])
+                self.assertEqual(self.call('/api/v1/ai/curation/concepts/' + ids[-1] + '/review', 'POST',
+                    {'decision': 'approve'}, True)[0], 200)
+            with patch('app.api.routes.curation.GraphDatabase.driver') as driver:
+                status, result = self.call('/api/v1/ai/curation/concepts/' + ids[0] + '/merge', 'POST',
+                    {'target_id': ids[1]}, True)
+                self.assertEqual(status, 200)
+                self.assertTrue(result['data']['merged'])
+                self.assertEqual(driver.return_value.__enter__.return_value.execute_query.call_count, 6)
+            status, result = self.call('/api/v1/ai/curation/concepts/approved', reviewer=True)
+            self.assertEqual(status, 200)
+            self.assertEqual([item['name'] for item in result['data']], ['Hội nhập'])
 
 
 if __name__ == '__main__':

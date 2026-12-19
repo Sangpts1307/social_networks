@@ -87,7 +87,7 @@ class AdminUserController
     private function userView(User $user, bool $detail = false): array
     {
         $view = ['id' => $user->id, 'organization_id' => $user->organization_id, 'email' => $user->email, 'employee_code' => $user->employee_code,
-            'display_name' => $user->display_name, 'status' => $user->status, 'locked' => $user->locked_at !== null || ($user->locked_until?->isFuture() ?? false),
+            'display_name' => $user->display_name, 'primary_org_unit_id' => $user->primary_org_unit_id, 'status' => $user->status, 'locked' => $user->locked_at !== null || ($user->locked_until?->isFuture() ?? false),
             'must_change_password' => $user->must_change_password_at !== null, 'last_login_at' => $user->last_login_at?->toISOString(),
             'roles' => $user->roles->map(fn (Role $role) => [
                 'id' => $role->id,

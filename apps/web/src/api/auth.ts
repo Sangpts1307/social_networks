@@ -7,10 +7,29 @@ export interface AuthUser {
   permissions?: string[]
 }
 
+const ADMIN_PANEL_PERMISSIONS = [
+  'identity.users.create',
+  'identity.users.update',
+  'identity.users.unlock',
+  'identity.org_units.manage',
+  'identity.roles.read',
+  'identity.roles.manage',
+  'identity.audit.read',
+  'social.moderation.manage',
+  'notification.broadcasts.manage',
+  'learning.rewards.manage',
+  'learning.taxonomy.manage',
+  'learning.questions.moderate',
+  'learning.documents.review',
+  'learning.documents.publish',
+  'learning.documents.archive',
+  'learning.documents.access.manage',
+  'learning.courses.manage',
+  'ai.curation.review',
+]
+
 export function canOpenAdmin(user: AuthUser): boolean {
-  return (user.permissions ?? []).some(permission =>
-    ['identity.users.read', 'identity.users.update', 'identity.org_units.manage', 'social.moderation.manage', 'notification.broadcasts.manage'].includes(permission)
-  )
+  return (user.permissions ?? []).some(permission => ADMIN_PANEL_PERMISSIONS.includes(permission))
 }
 
 export interface AuthSession {
